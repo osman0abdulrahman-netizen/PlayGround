@@ -240,6 +240,245 @@
     c.restore();
   }
 
+  /* ---------------- lava fissures ---------------- */
+  function buildLavaCracks(layout) {
+    const cols = layout.cols, rows = layout.rows;
+    const blocked = layout.pathCellSet;
+    const decorKeys = new Set(layout.decor.map(d => d.c + ',' + d.r));
+    const freeCell = (cc, rr) => {
+      if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) return false;
+      const k = cc + ',' + rr;
+      if (blocked.has(k) || layout.buildable.has(k) || decorKeys.has(k)) return false;
+      const nx = (cc + 0.5 - layout.nest.x) / layout.nest.rx;
+      const ny = (rr + 0.5 - layout.nest.y) / layout.nest.ry;
+      if (nx * nx + ny * ny < 1.3) return false;
+      if (Math.abs(cc + 0.5 - layout.gate.x) + Math.abs(rr + 0.5 - layout.gate.y) < 2.2) return false;
+      return true;
+    };
+    const freePoint = (x, y) => freeCell(Math.floor(x), Math.floor(y));
+    const cands = [];
+    for (let r = 1; r < rows - 1; r++) {
+      for (let c = 1; c < cols - 1; c++) {
+        if (!freeCell(c, r)) continue;
+        cands.push({ c, r, h: h2(c, r, 301) });
+      }
+    }
+    cands.sort((a, b) => a.h - b.h);
+    const limit = layout.key === 'mobile' ? 4 : 6;
+    const cracks = [];
+    for (const cand of cands) {
+      if (cracks.length >= limit) break;
+      if (cracks.some(cr => Math.abs(cr.c - cand.c) + Math.abs(cr.r - cand.r) < 3)) continue;
+      let x = cand.c + 0.5 + (h2(cand.c, cand.r, 302) - 0.5) * 0.24;
+      let y = cand.r + 0.5 + (h2(cand.c, cand.r, 303) - 0.5) * 0.24;
+      if (!freePoint(x, y)) { x = cand.c + 0.5; y = cand.r + 0.5; }
+      const pts = [[x, y]];
+      let ang = h2(cand.c, cand.r, 304) * Math.PI * 2;
+      const segs = 4 + Math.floor(h2(cand.c, cand.r, 305) * 3);
+      for (let i = 0; i < segs; i++) {
+        ang += (h2(cand.c + i, cand.r, 306) - 0.5) * 1.45;
+        const len = 0.24 + h2(cand.c + i, cand.r, 307) * 0.26;
+        let nx = x + Math.cos(ang) * len, ny = y + Math.sin(ang) * len;
+        nx = Math.max(0.28, Math.min(cols - 0.28, nx));
+        ny = Math.max(0.28, Math.min(rows - 0.28, ny));
+        if (!freePoint(nx, ny) || !freePoint((x + nx) / 2, (y + ny) / 2)) {
+          ang += Math.PI * (0.55 + h2(cand.c + i, cand.r, 309) * 0.5);
+          nx = x + Math.cos(ang) * len * 0.7;
+          ny = y + Math.sin(ang) * len * 0.7;
+          nx = Math.max(0.28, Math.min(cols - 0.28, nx));
+          ny = Math.max(0.28, Math.min(rows - 0.28, ny));
+          if (!freePoint(nx, ny) || !freePoint((x + nx) / 2, (y + ny) / 2)) break;
+        }
+        if (Math.hypot(nx - x, ny - y) < 0.1) break;
+        x = nx; y = ny;
+        pts.push([x, y]);
+      }
+      if (pts.length < 3) continue;
+      cracks.push({
+        c: cand.c, r: cand.r, pts,
+        seed: cand.h,
+        width: 0.048 + h2(cand.c, cand.r, 308) * 0.026
+      });
+    }
+    return cracks;
+  }
+
+  function drawLavaCracksBase(c, cracks) {
+    if (!cracks || !cracks.length) return;
+    c.save();
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    for (const cr of cracks) {
+      const pts = cr.pts.map(([x, y]) => [x * U, y * U]);
+      const w = cr.width * U;
+      // scorched rock border
+      strokePolyline(c, pts, w * 3.1, 'rgba(4,1,7,0.88)');
+      strokePolyline(c, pts, w * 2.15, '#1b080d');
+      // cooled slag rim
+      strokePolyline(c, pts, w * 1.45, 'rgba(74,20,18,0.86)');
+      // molten heart
+      strokePolyline(c, pts, w * 0.82, 'rgba(150,35,14,0.95)');
+      strokePolyline(c, pts, w * 0.42, 'rgba(255,108,30,0.72)');
+      // warm glow pools at joints
+      for (let i = 1; i < pts.length; i++) {
+        const pr = w * (3.1 + h2(i, cr.c, 311) * 1.8);
+        const px = pts[i][0], py = pts[i][1];
+        const g = c.createRadialGradient(px, py, 1, px, py, pr);
+        g.addColorStop(0, 'rgba(255,130,45,0.2)');
+        g.addColorStop(0.55, 'rgba(255,90,25,0.07)');
+        g.addColorStop(1, 'rgba(255,70,20,0)');
+        c.fillStyle = g;
+        circle(c, px, py, pr);
+        c.fill();
+      }
+      // glowing fissure flecks and chipped stones along the crack
+      for (let i = 0; i < pts.length - 1; i++) {
+        const ax = pts[i][0], ay = pts[i][1], bx = pts[i + 1][0], by = pts[i + 1][1];
+        const ang = Math.atan2(by - ay, bx - ax);
+        const px = (ax + bx) / 2, py = (ay + by) / 2;
+        for (const side of [-1, 1]) {
+          const hx = px + Math.cos(ang + Math.PI / 2) * side * w * 2.3;
+          const hy = py + Math.sin(ang + Math.PI / 2) * side * w * 2.3;
+          ellipsePath(c, hx, hy, w * 0.85, w * 0.55, ang + side * 0.5);
+          c.fillStyle = side > 0 ? 'rgba(48,34,58,0.9)' : 'rgba(24,14,32,0.9)';
+          c.fill();
+          c.strokeStyle = 'rgba(4,2,8,0.8)';
+          c.lineWidth = 1.4;
+          c.stroke();
+          if (h2(i, cr.c + side, 312) > 0.5) {
+            c.fillStyle = 'rgba(255,150,70,0.35)';
+            circle(c, hx - w * 0.3 * side, hy - w * 0.2, w * 0.28);
+            c.fill();
+          }
+        }
+        // white-hot core flecks
+        if (h2(i, cr.c, 313) > 0.35) {
+          const f = 0.3 + h2(i, cr.r, 314) * 0.45;
+          const fx = ax + (bx - ax) * f, fy = ay + (by - ay) * f;
+          c.fillStyle = 'rgba(255,205,120,0.78)';
+          circle(c, fx, fy, w * 0.26);
+          c.fill();
+        }
+      }
+    }
+    c.restore();
+  }
+
+  // Animated overlay drawn each frame in tile-world coordinates.
+  function drawLavaCracks(c, cracks, time) {
+    if (!cracks || !cracks.length) return;
+    const t = time || 0;
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    for (let ci = 0; ci < cracks.length; ci++) {
+      const cr = cracks[ci];
+      const pulse = 0.5 + 0.5 * Math.sin(t * 2.1 + cr.seed * 11.3);
+      const pulse2 = 0.5 + 0.5 * Math.sin(t * 4.3 + cr.seed * 17.1);
+      // breathing heat haze
+      c.beginPath();
+      c.moveTo(cr.pts[0][0], cr.pts[0][1]);
+      for (let i = 1; i < cr.pts.length; i++) c.lineTo(cr.pts[i][0], cr.pts[i][1]);
+      c.strokeStyle = `rgba(255,84,22,${0.07 + pulse * 0.09})`;
+      c.lineWidth = cr.width * 4.2;
+      c.stroke();
+      // shimmering molten core
+      c.strokeStyle = `rgba(255,152,56,${0.38 + pulse2 * 0.34})`;
+      c.lineWidth = cr.width * (0.6 + pulse * 0.28);
+      c.stroke();
+      c.strokeStyle = `rgba(255,232,160,${0.16 + pulse * 0.22})`;
+      c.lineWidth = cr.width * 0.26;
+      c.stroke();
+      // pulsing bright points at joints
+      for (let i = 1; i < cr.pts.length; i++) {
+        const ph = 0.5 + 0.5 * Math.sin(t * 3.1 + i * 1.7 + cr.seed * 9);
+        const r = 0.035 + ph * 0.035;
+        c.fillStyle = `rgba(255,${150 + Math.floor(ph * 55)},70,${0.28 + ph * 0.38})`;
+        circle(c, cr.pts[i][0], cr.pts[i][1], r);
+        c.fill();
+      }
+      // drifting embers rising from the fissure
+      for (let k = 0; k < 4; k++) {
+        const cycle = (t * (0.26 + k * 0.045) + cr.seed * 5.2 + k * 0.31) % 1;
+        const segIdx = Math.floor(h2(ci, k, 901) * (cr.pts.length - 1));
+        const a = cr.pts[segIdx], b = cr.pts[segIdx + 1] || a;
+        const f = h2(ci, k, 902);
+        const ex = a[0] + (b[0] - a[0]) * f + Math.sin(t * 1.6 + k * 2.1 + ci * 1.3) * 0.07;
+        const ey = a[1] + (b[1] - a[1]) * f - cycle * 0.46;
+        const alpha = Math.sin(Math.min(1, cycle) * Math.PI) * (0.5 + 0.35 * pulse2);
+        c.fillStyle = k % 2 === 0 ? `rgba(255,214,120,${alpha})` : `rgba(255,128,48,${alpha})`;
+        circle(c, ex, ey, 0.015 + (1 - cycle) * 0.012);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
+
+  /* ---------------- animated nest aura ---------------- */
+  function drawNestAura(c, layout, time) {
+    const n = layout.nest;
+    const t = time || 0;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 1.9);
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    // warm breathing halo
+    const halo = c.createRadialGradient(n.x, n.y, 0.3, n.x, n.y, n.rx * 1.42);
+    halo.addColorStop(0, `rgba(255,196,100,${0.13 + pulse * 0.07})`);
+    halo.addColorStop(0.48, `rgba(255,132,52,${0.075 + pulse * 0.04})`);
+    halo.addColorStop(1, 'rgba(255,90,30,0)');
+    c.fillStyle = halo;
+    ellipsePath(c, n.x, n.y, n.rx * 1.42, n.ry * 1.42, 0);
+    c.fill();
+    // slow orbit rune ring
+    c.save();
+    c.translate(n.x, n.y);
+    c.scale(1, n.ry / n.rx);
+    c.rotate(t * 0.11);
+    c.strokeStyle = `rgba(255,220,150,${0.24 + pulse * 0.16})`;
+    c.lineWidth = 0.026;
+    c.setLineDash([0.17, 0.21]);
+    c.lineDashOffset = -t * 0.22;
+    circle(c, 0, 0, n.rx * 0.74);
+    c.stroke();
+    c.setLineDash([]);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + t * 0.24;
+      c.save();
+      c.translate(Math.cos(a) * n.rx * 0.84, Math.sin(a) * n.rx * 0.84);
+      c.rotate(a + Math.PI / 4 + t * 0.45);
+      c.fillStyle = `rgba(255,232,164,${0.32 + pulse * 0.3})`;
+      c.fillRect(-0.042, -0.042, 0.084, 0.084);
+      c.strokeStyle = 'rgba(70,32,8,0.55)';
+      c.lineWidth = 0.012;
+      c.strokeRect(-0.042, -0.042, 0.084, 0.084);
+      c.restore();
+    }
+    c.restore();
+    // drifting golden motes and twinkles around the nest
+    for (let i = 0; i < 18; i++) {
+      const ph = h2(i, 501, 502);
+      const cyc = (t * (0.12 + ph * 0.1) + ph) % 1;
+      const ang = h2(i, 505, 506) * Math.PI * 2 + t * 0.12;
+      const rad = n.rx * (0.52 + h2(i, 507, 508) * 0.62);
+      const ex = n.x + Math.cos(ang) * rad;
+      const ey = n.y + Math.sin(ang) * rad * (n.ry / n.rx) - cyc * 0.56;
+      const al = Math.sin(cyc * Math.PI) * (0.3 + ph * 0.5);
+      c.fillStyle = i % 3 === 0 ? `rgba(255,238,176,${al})` : `rgba(255,172,82,${al})`;
+      circle(c, ex, ey, 0.016 + ph * 0.02);
+      c.fill();
+      if (i % 4 === 0) {
+        c.strokeStyle = `rgba(255,244,200,${al * 0.8})`;
+        c.lineWidth = 0.012;
+        c.beginPath();
+        c.moveTo(ex - 0.055, ey); c.lineTo(ex + 0.055, ey);
+        c.moveTo(ex, ey - 0.055); c.lineTo(ex, ey + 0.055);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+
   /* ---------------- path ---------------- */
   function strokePolyline(c, pts, width, style) {
     c.beginPath();
@@ -1205,6 +1444,10 @@
       for (let col = 0; col < layout.cols; col++) drawFloorTile(c, col, r, layout);
     }
 
+    // glowing lava fissures in the dungeon floor (drawn under path, props & nest)
+    const lavaCracks = buildLavaCracks(layout);
+    drawLavaCracksBase(c, lavaCracks);
+
     // soft ambient darkening toward the edges
     const vig = c.createRadialGradient(W * 0.48, H * 0.45, Math.min(W, H) * 0.2, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
@@ -1219,11 +1462,11 @@
     for (const d of layout.decor) drawDecorBase(c, d, torches);
     drawAmbientLighting(c, layout);
     drawBoardBorder(c, W, H);
-    return { canvas: cv, torches };
+    return { canvas: cv, torches, lavaCracks };
   }
 
   global.Art = {
-    U, buildBoard, rr, ellipsePath, circle, h2, hexA,
+    U, buildBoard, drawLavaCracks, drawNestAura, rr, ellipsePath, circle, h2, hexA,
     // re-exported for unit art
     _drawFloorTile: drawFloorTile
   };

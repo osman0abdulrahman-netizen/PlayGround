@@ -660,6 +660,7 @@
       fxRing(ix, iy, '#ffb347', 0.2 + p.splash * 0.95, 0.34, 0.07);
       fxSmoke(ix, iy, '#ff9a4d', 0.17 + p.splash * 0.38, 5, 0.9, 0.45);
       fxEmbers(ix, iy, '#ffd36c', 7, 2.1, 0.4);
+      fxStars(ix, iy, '#fff0c0', 4, 1.6, 0.26);
       state.shake = Math.min(0.5, state.shake + 0.045);
       Sfx.hitFire();
     } else if (p.type === 'ice') {
@@ -683,6 +684,7 @@
       }
       fxShards(p.x, p.y, '#aeeaff', 6, 1.8, 0.45);
       fxRing(p.x, p.y, '#7fdcff', 0.19, 0.28, 0.045);
+      fxStars(p.x, p.y, '#e6fbff', 4, 1.4, 0.3);
       Sfx.hitIce();
     } else {
       const e = p.targetRef;
@@ -709,6 +711,7 @@
       }
       fxBubbles(p.x, p.y, '#b6ff6a', 5, 0.85, 0.55);
       fxSmoke(p.x, p.y, '#8fdc54', 0.15, 3, 0.6, 0.4);
+      fxSmoke(p.x, p.y, '#d9ff8a', 0.11, 2, 0.55, 0.32);
       Sfx.hitPoison();
     }
   }
@@ -735,6 +738,54 @@
         p.x += (dx / d) * step;
         p.y += (dy / d) * step;
         p.angle = Math.atan2(dy, dx);
+      }
+      if (!remove) {
+        // elemental trails streaming behind each projectile
+        if (p.type === 'fire') {
+          if (Math.random() < dt * 46) {
+            const l = 0.2 + Math.random() * 0.16;
+            pushParticle({
+              type: 'smoke', x: p.x + rand(-0.04, 0.04), y: p.y + rand(-0.04, 0.04),
+              vx: -Math.cos(p.angle) * 0.32 + rand(-0.1, 0.1), vy: -Math.sin(p.angle) * 0.32 + rand(-0.1, 0.1) - 0.1,
+              color: Math.random() < 0.5 ? '#ff9a3c' : '#ffcf6a', size: 0.07 + Math.random() * 0.05,
+              life: l, maxLife: l, drag: 1.6, grow: 0.24
+            });
+          }
+          if (Math.random() < dt * 24) {
+            const l = 0.24 + Math.random() * 0.14;
+            pushParticle({
+              type: 'ember', x: p.x, y: p.y,
+              vx: -Math.cos(p.angle) * 0.75 + rand(-0.3, 0.3), vy: -Math.sin(p.angle) * 0.75 + rand(-0.3, 0.3) - 0.1,
+              color: '#ffd36c', size: 0.018 + Math.random() * 0.01, life: l, maxLife: l, drag: 1.4, gravity: 0.2
+            });
+          }
+        } else if (p.type === 'ice') {
+          if (Math.random() < dt * 42) {
+            const l = 0.24 + Math.random() * 0.18;
+            pushParticle({
+              type: 'star', x: p.x + rand(-0.04, 0.04), y: p.y + rand(-0.04, 0.04),
+              vx: -Math.cos(p.angle) * 0.22 + rand(-0.08, 0.08), vy: -Math.sin(p.angle) * 0.22 + rand(-0.08, 0.08),
+              color: Math.random() < 0.5 ? '#d9f9ff' : '#7fdcff', size: rand(0.025, 0.045),
+              rot: rand(0, TAU), vr: rand(-4, 4), life: l, maxLife: l, drag: 1.6
+            });
+          }
+        } else {
+          if (Math.random() < dt * 30) {
+            const l = 0.28 + Math.random() * 0.18;
+            pushParticle({
+              type: 'bubble', x: p.x + rand(-0.05, 0.05), y: p.y + rand(-0.05, 0.05),
+              vx: -Math.cos(p.angle) * 0.2 + rand(-0.12, 0.12), vy: -Math.sin(p.angle) * 0.2 + rand(-0.12, 0.12),
+              color: '#b6ff6a', size: rand(0.026, 0.048), life: l, maxLife: l, drag: 1.1, gravity: -0.25, width: 0.02
+            });
+          }
+          if (Math.random() < dt * 16) {
+            const l = 0.3 + Math.random() * 0.12;
+            pushParticle({
+              type: 'smoke', x: p.x, y: p.y, vx: -Math.cos(p.angle) * 0.15, vy: -Math.sin(p.angle) * 0.15,
+              color: '#8fdc54', size: 0.06, life: l, maxLife: l, drag: 1.4, grow: 0.2
+            });
+          }
+        }
       }
       if (p.age > 4) remove = true;
       if (remove) state.projectiles.splice(i, 1);
@@ -962,6 +1013,10 @@
     c.imageSmoothingEnabled = true;
     if ('imageSmoothingQuality' in c) c.imageSmoothingQuality = 'high';
     c.drawImage(state.board.canvas, 0, 0, layout.cols, layout.rows);
+
+    // animated lava fissures & glowing nest aura
+    if (state.board.lavaCracks && Art.drawLavaCracks) Art.drawLavaCracks(c, state.board.lavaCracks, time);
+    if (Art.drawNestAura) Art.drawNestAura(c, layout, time);
 
     // animated torch flames
     const torches = state.board.torches;
