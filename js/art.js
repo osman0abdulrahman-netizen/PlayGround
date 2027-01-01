@@ -41,13 +41,25 @@
     return `rgba(${r},${g},${b},${a})`;
   }
 
+  function starPath(c, x, y, r, points, inner, rot) {
+    const n = points || 4, inn = inner == null ? 0.45 : inner, off = rot || 0;
+    c.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const rr2 = i % 2 === 0 ? r : r * inn;
+      const a = off + (i * Math.PI) / n - Math.PI / 2;
+      const px = x + Math.cos(a) * rr2, py = y + Math.sin(a) * rr2;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.closePath();
+  }
+
   /* ---------------- floor ---------------- */
   function drawFloorTile(c, col, row, layout) {
     const x = col * U, y = row * U;
     const a = h2(col, row, 1), b = h2(col, row, 2), d = h2(col, row, 3), e = h2(col, row, 4);
-    const hue = 243 + (b - 0.5) * 24;
-    const sat = 14 + b * 9;
-    const light = 10.2 + a * 4.4;
+    const hue = 242 + (b - 0.5) * 30;
+    const sat = 15 + b * 11;
+    const light = 11.0 + a * 5.0;
 
     c.save();
     rr(c, x + 3, y + 3, U - 6, U - 6, 10);
@@ -63,50 +75,89 @@
     c.fillStyle = g;
     c.fillRect(x, y, U, U);
 
-    // chiselled borders
-    c.strokeStyle = 'rgba(4,2,10,0.5)';
-    c.lineWidth = 2;
+    // chiselled borders with a beveled stone rim
+    c.strokeStyle = 'rgba(4,2,10,0.62)';
+    c.lineWidth = 2.6;
     rr(c, x + 4.5, y + 4.5, U - 9, U - 9, 8);
     c.stroke();
-    c.strokeStyle = 'rgba(190,175,255,0.07)';
-    c.lineWidth = 1.4;
+    c.strokeStyle = 'rgba(214,196,255,0.11)';
+    c.lineWidth = 1.6;
     c.beginPath();
-    c.moveTo(x + 12, y + 6.5);
-    c.lineTo(x + U - 14, y + 6.5);
+    c.moveTo(x + 12, y + 6.8);
+    c.lineTo(x + U - 14, y + 6.8);
     c.stroke();
+    c.strokeStyle = 'rgba(0,0,0,0.28)';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(x + 12, y + U - 6.8);
+    c.lineTo(x + U - 14, y + U - 6.8);
+    c.stroke();
+    // inner inset face gives each slab depth
+    c.strokeStyle = 'rgba(255,240,255,0.035)';
+    c.lineWidth = 1.2;
+    rr(c, x + 15.5, y + 15.5, U - 31, U - 31, 6);
+    c.stroke();
+    // chipped corners on rougher stones
+    if (d > 0.72) {
+      const cx = e > 0.5 ? x + U - 6 : x + 6;
+      const cy = a > 0.5 ? y + U - 6 : y + 6;
+      c.fillStyle = 'rgba(5,3,12,0.55)';
+      c.beginPath();
+      c.moveTo(cx + (e > 0.5 ? -13 : 13), cy + (a > 0.5 ? -2 : 2));
+      c.lineTo(cx + (e > 0.5 ? -2 : 2), cy + (a > 0.5 ? -2 : 2));
+      c.lineTo(cx + (e > 0.5 ? -2 : 2), cy + (a > 0.5 ? -13 : 13));
+      c.closePath();
+      c.fill();
+    }
 
-    // stone speckle
-    for (let i = 0; i < 5; i++) {
-      const px = x + 12 + h2(col * 3 + i, row, 5) * (U - 24);
-      const py = y + 12 + h2(col, row * 3 + i, 6) * (U - 24);
-      const pr = 0.8 + h2(i, col + row, 7) * 1.8;
-      c.fillStyle = i % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.22)';
+    // stone grain and speckle
+    for (let i = 0; i < 10; i++) {
+      const px = x + 11 + h2(col * 3 + i, row, 5) * (U - 22);
+      const py = y + 11 + h2(col, row * 3 + i, 6) * (U - 22);
+      const pr = 0.7 + h2(i, col + row, 7) * 2.1;
+      c.fillStyle = i % 3 === 0 ? 'rgba(255,236,255,0.085)' : i % 3 === 1 ? 'rgba(0,0,0,0.24)' : 'rgba(150,135,200,0.07)';
       circle(c, px, py, pr);
       c.fill();
+    }
+    // faint mineral veins
+    if (b > 0.55) {
+      c.strokeStyle = 'rgba(180,165,235,0.06)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x + 16, y + 24 + e * 26);
+      c.quadraticCurveTo(x + 40, y + 18 + a * 30, x + U - 18, y + 30 + d * 24);
+      c.stroke();
     }
 
     // cracks
     if (d > 0.58) {
       const sx = x + 18 + e * 48, sy = y + 14 + a * 34;
       const ang = h2(col, row, 8) * Math.PI * 2;
-      c.strokeStyle = 'rgba(2,1,7,0.42)';
-      c.lineWidth = 1.5;
+      c.strokeStyle = 'rgba(2,1,7,0.56)';
+      c.lineWidth = 1.8;
       c.lineCap = 'round';
       c.beginPath();
       c.moveTo(sx, sy);
       let px = sx, py = sy, pa = ang;
-      for (let i = 0; i < 3; i++) {
-        pa += (h2(col + i, row, 9) - 0.5) * 1.1;
-        px += Math.cos(pa) * (9 + h2(i, col, row + 3) * 10);
-        py += Math.sin(pa) * (9 + h2(i, row, col + 3) * 10);
+      for (let i = 0; i < 4; i++) {
+        pa += (h2(col + i, row, 9) - 0.5) * 1.15;
+        px += Math.cos(pa) * (8 + h2(i, col, row + 3) * 11);
+        py += Math.sin(pa) * (8 + h2(i, row, col + 3) * 11);
         c.lineTo(px, py);
       }
       c.stroke();
-      c.strokeStyle = 'rgba(255,255,255,0.035)';
+      c.strokeStyle = 'rgba(255,255,255,0.055)';
       c.lineWidth = 1;
       c.beginPath();
       c.moveTo(sx + 1, sy + 1);
       c.lineTo(px + 1, py + 1);
+      c.stroke();
+      // tiny moss or glow trapped in the fissure
+      c.strokeStyle = d > 0.8 ? 'rgba(120,220,200,0.09)' : 'rgba(120,160,110,0.08)';
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.moveTo(sx, sy);
+      c.quadraticCurveTo((sx + px) / 2, (sy + py) / 2 + 3, px, py);
       c.stroke();
     }
 
@@ -118,30 +169,72 @@
       for (let i = 0; i < 6; i++) {
         const ox = (h2(col + i, row, 11) - 0.5) * 34;
         const oy = (h2(col, row + i, 12) - 0.5) * 34;
-        c.fillStyle = `rgba(86,128,102,${0.07 + h2(i, col, row) * 0.08})`;
-        circle(c, mx + ox, my + oy, 3 + h2(i, row, col) * 5);
+        c.fillStyle = `rgba(80,138,108,${0.09 + h2(i, col, row) * 0.1})`;
+        circle(c, mx + ox, my + oy, 3 + h2(i, row, col) * 6);
+        c.fill();
+        c.fillStyle = `rgba(140,210,160,${0.05 + h2(i + 4, col, row) * 0.05})`;
+        circle(c, mx + ox - 1.5, my + oy - 1.5, 1.2 + h2(i, row + 2, col) * 2);
         c.fill();
       }
     }
 
-    // carved rune marks on tiles where dragons may be summoned
+    // carved rune tiles where dragons may be summoned
     if (layout.buildable.has(col + ',' + row)) {
       const cx = x + U / 2, cy = y + U / 2;
-      c.strokeStyle = 'rgba(210,188,255,0.105)';
-      c.lineWidth = 1.7;
-      circle(c, cx, cy, 16);
+      const runeGlow = c.createRadialGradient(cx, cy, 2, cx, cy, 43);
+      runeGlow.addColorStop(0, 'rgba(255,196,116,0.14)');
+      runeGlow.addColorStop(0.45, 'rgba(146,114,255,0.075)');
+      runeGlow.addColorStop(1, 'rgba(90,60,180,0)');
+      c.fillStyle = runeGlow;
+      c.fillRect(x + 6, y + 6, U - 12, U - 12);
+      // outer circular sigil
+      c.strokeStyle = 'rgba(224,198,255,0.25)';
+      c.lineWidth = 2;
+      circle(c, cx, cy, 23);
       c.stroke();
+      c.strokeStyle = 'rgba(255,196,116,0.2)';
+      c.lineWidth = 1.2;
+      c.setLineDash([4, 5]);
+      circle(c, cx, cy, 27);
+      c.stroke();
+      c.setLineDash([]);
+      // diamond rune
+      c.strokeStyle = 'rgba(255,205,132,0.34)';
+      c.lineWidth = 1.8;
       c.beginPath();
-      c.moveTo(cx, cy - 9); c.lineTo(cx + 8, cy); c.lineTo(cx, cy + 9); c.lineTo(cx - 8, cy); c.closePath();
+      c.moveTo(cx, cy - 12); c.lineTo(cx + 10, cy); c.lineTo(cx, cy + 12); c.lineTo(cx - 10, cy); c.closePath();
       c.stroke();
-      c.fillStyle = 'rgba(255,219,165,0.16)';
-      circle(c, cx, cy, 2.1);
+      c.strokeStyle = 'rgba(210,188,255,0.25)';
+      c.lineWidth = 1.3;
+      c.beginPath();
+      c.moveTo(cx, cy - 6); c.lineTo(cx + 5, cy); c.lineTo(cx, cy + 6); c.lineTo(cx - 5, cy); c.closePath();
+      c.stroke();
+      // central ember and cardinal ticks
+      const core = c.createRadialGradient(cx, cy, 0, cx, cy, 8);
+      core.addColorStop(0, 'rgba(255,238,190,0.85)');
+      core.addColorStop(0.45, 'rgba(255,170,90,0.4)');
+      core.addColorStop(1, 'rgba(255,140,70,0)');
+      c.fillStyle = core;
+      circle(c, cx, cy, 8);
       c.fill();
-      // tiny corner studs
-      c.fillStyle = 'rgba(210,188,255,0.12)';
-      [[-22, -22], [22, -22], [-22, 22], [22, 22]].forEach(([dx, dy]) => {
-        circle(c, cx + dx, cy + dy, 1.5);
+      c.strokeStyle = 'rgba(255,213,156,0.35)';
+      c.lineWidth = 1.6;
+      c.lineCap = 'round';
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2 + Math.PI / 4;
+        c.beginPath();
+        c.moveTo(cx + Math.cos(a) * 24, cy + Math.sin(a) * 24);
+        c.lineTo(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30);
+        c.stroke();
+      }
+      // tiny corner studs and moon dots
+      c.fillStyle = 'rgba(236,210,255,0.28)';
+      [[-25, -25], [25, -25], [-25, 25], [25, 25]].forEach(([dx, dy]) => {
+        circle(c, cx + dx, cy + dy, 2.2);
         c.fill();
+        c.strokeStyle = 'rgba(12,7,22,0.7)';
+        c.lineWidth = 1;
+        c.stroke();
       });
     }
     c.restore();
@@ -163,21 +256,33 @@
     c.lineJoin = 'round';
     c.lineCap = 'round';
 
-    strokePolyline(c, pts, 1.42 * U, 'rgba(0,0,0,0.55)');
-    strokePolyline(c, pts, 1.26 * U, '#110d1b');
-    strokePolyline(c, pts, 1.16 * U, '#3d3350');
+    // stepped stone causeway with a deep shadowed rim
+    strokePolyline(c, pts, 1.5 * U, 'rgba(0,0,0,0.5)');
+    strokePolyline(c, pts, 1.36 * U, '#08050f');
+    strokePolyline(c, pts, 1.24 * U, '#15101f');
+    strokePolyline(c, pts, 1.17 * U, '#3b304f');
     // curb top highlights: a slim gradient line
     const curbGrad = c.createLinearGradient(0, 0, layout.cols * U, layout.rows * U);
-    curbGrad.addColorStop(0, 'rgba(190,165,225,0.22)');
-    curbGrad.addColorStop(0.5, 'rgba(190,165,225,0.05)');
-    curbGrad.addColorStop(1, 'rgba(190,165,225,0.16)');
-    strokePolyline(c, pts, 1.1 * U, curbGrad);
-    strokePolyline(c, pts, 1.02 * U, '#171222');
+    curbGrad.addColorStop(0, 'rgba(214,188,255,0.32)');
+    curbGrad.addColorStop(0.5, 'rgba(190,165,225,0.09)');
+    curbGrad.addColorStop(1, 'rgba(214,188,255,0.24)');
+    strokePolyline(c, pts, 1.11 * U, curbGrad);
+    strokePolyline(c, pts, 1.04 * U, '#14101f');
+    // inner bevel lip catching torchlight
+    strokePolyline(c, pts, 0.99 * U, 'rgba(170,145,215,0.16)');
     const fillGrad = c.createLinearGradient(0, 0, layout.cols * U, layout.rows * U);
-    fillGrad.addColorStop(0, '#5b4d6c');
-    fillGrad.addColorStop(0.48, '#4b3f5d');
-    fillGrad.addColorStop(1, '#3c324e');
-    strokePolyline(c, pts, 0.95 * U, fillGrad);
+    fillGrad.addColorStop(0, '#665777');
+    fillGrad.addColorStop(0.25, '#584a6d');
+    fillGrad.addColorStop(0.52, '#4c405f');
+    fillGrad.addColorStop(0.78, '#44385a');
+    fillGrad.addColorStop(1, '#392e4c');
+    strokePolyline(c, pts, 0.94 * U, fillGrad);
+    // road center soft light + edge shade to sell depth
+    const roadShade = c.createLinearGradient(0, 0, 0, layout.rows * U);
+    roadShade.addColorStop(0, 'rgba(255,224,190,0.06)');
+    roadShade.addColorStop(0.5, 'rgba(0,0,0,0)');
+    roadShade.addColorStop(1, 'rgba(0,0,0,0.2)');
+    strokePolyline(c, pts, 0.88 * U, roadShade);
 
     // ---- curb stones along both edges ----
     const totalPx = layout.total;
@@ -192,14 +297,26 @@
         c.translate(px, py);
         c.rotate(p.angle);
         rr(c, -10.5, -5.2, 21, 10.4, 4);
-        c.fillStyle = `hsl(${250 + hv * 18},${13 + hv * 8}%,${23 + hv * 11}%)`;
+        const cg = c.createLinearGradient(-10, -5, 10, 5);
+        cg.addColorStop(0, `hsl(${250 + hv * 20},${14 + hv * 9}%,${29 + hv * 11}%)`);
+        cg.addColorStop(0.55, `hsl(${248 + hv * 18},${13 + hv * 8}%,${24 + hv * 10}%)`);
+        cg.addColorStop(1, `hsl(${246 + hv * 18},${13 + hv * 8}%,${17 + hv * 8}%)`);
+        c.fillStyle = cg;
         c.fill();
-        c.strokeStyle = 'rgba(5,3,12,0.55)';
+        c.strokeStyle = 'rgba(5,3,12,0.66)';
         c.lineWidth = 2;
         c.stroke();
-        c.fillStyle = 'rgba(255,235,255,0.08)';
-        rr(c, -8, -3.7, 13, 2.4, 1.2);
+        c.fillStyle = 'rgba(255,232,255,0.13)';
+        rr(c, -8.2, -3.9, 13, 2.2, 1.1);
         c.fill();
+        c.fillStyle = 'rgba(0,0,0,0.2)';
+        rr(c, -4, 1.4, 11, 2, 1);
+        c.fill();
+        if (hv > 0.75) {
+          c.strokeStyle = 'rgba(8,4,16,0.6)';
+          c.lineWidth = 1;
+          c.beginPath(); c.moveTo(-2, -4); c.lineTo(1, 0); c.lineTo(-1, 4); c.stroke();
+        }
         c.restore();
         ci++;
       }
@@ -224,32 +341,71 @@
         c.fillStyle = 'rgba(6,3,14,0.42)';
         rr(c, -len / 2 + 1.5, -wid / 2 + 2.5, len, wid, 4.5);
         c.fill();
-        const L = 29 + hv * 13;
-        const H = 246 + h2(seed, 5, 35) * 22;
+        const L = 28 + hv * 16;
+        const H = 247 + h2(seed, 5, 35) * 26;
         rr(c, -len / 2, -wid / 2, len, wid, 4.5);
-        c.fillStyle = `hsl(${H},${10 + hv * 10}%,${L}%)`;
+        const stoneG = c.createLinearGradient(-len / 2, -wid / 2, len / 2, wid / 2);
+        stoneG.addColorStop(0, `hsl(${H},${13 + hv * 12}%,${L + 7}%)`);
+        stoneG.addColorStop(0.5, `hsl(${H},${11 + hv * 11}%,${L}%)`);
+        stoneG.addColorStop(1, `hsl(${H - 3},${10 + hv * 10}%,${L - 7}%)`);
+        c.fillStyle = stoneG;
         c.fill();
-        // bevel highlight + shade
-        c.fillStyle = 'rgba(255,240,255,0.085)';
-        rr(c, -len / 2 + 2.5, -wid / 2 + 2.5, len - 6, 3.2, 1.6);
+        // bevel highlight, worn corner and shade
+        c.fillStyle = 'rgba(255,238,255,0.12)';
+        rr(c, -len / 2 + 2.5, -wid / 2 + 2.2, len - 6, 3.0, 1.5);
         c.fill();
-        c.strokeStyle = 'rgba(10,6,20,0.35)';
+        c.fillStyle = 'rgba(10,6,20,0.14)';
+        rr(c, -len / 2 + 2.5, wid / 2 - 4.8, len - 6, 2.6, 1.3);
+        c.fill();
+        c.strokeStyle = 'rgba(10,6,20,0.42)';
         c.lineWidth = 1.4;
         rr(c, -len / 2, -wid / 2, len, wid, 4.5);
         c.stroke();
+        if (hv > 0.76) {
+          c.strokeStyle = 'rgba(8,4,18,0.48)';
+          c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(-len * 0.22, -wid * 0.1);
+          c.lineTo(-len * 0.05, wid * 0.05);
+          c.lineTo(len * 0.12, -wid * 0.04);
+          c.lineTo(len * 0.26, wid * 0.12);
+          c.stroke();
+        }
         c.restore();
       }
       rowIdx++;
     }
 
-    // ---- whisper-quiet direction chevrons ----
+    // ---- moss and worn pebbles tucked along the road edges ----
+    for (let s = 0.6; s < totalPx - 0.6; s += 1.35) {
+      const side = h2(Math.floor(s * 12), 7, 81) > 0.5 ? 1 : -1;
+      const p = layout.pointAt(s, side * (0.44 + h2(Math.floor(s * 9), 3, 82) * 0.05));
+      const px = p.x * U, py = p.y * U;
+      if (px < 12 || py < 12 || px > layout.cols * U - 12 || py > layout.rows * U - 12) continue;
+      const hv = h2(Math.floor(s * 15), 5, 83);
+      c.save();
+      c.translate(px, py);
+      c.rotate(p.angle);
+      if (hv > 0.58) {
+        c.fillStyle = `rgba(72,118,92,${0.12 + hv * 0.1})`;
+        ellipsePath(c, 0, 0, 6 + hv * 5, 2.6 + hv * 2, 0);
+        c.fill();
+      } else {
+        c.fillStyle = 'rgba(0,0,0,0.32)';
+        ellipsePath(c, 1, 1, 4.5, 1.6, 0);
+        c.fill();
+      }
+      c.restore();
+    }
+
+    // ---- glowing direction sigils ----
     for (let s = 1.65; s < totalPx - 1.2; s += 2.45) {
       const p = layout.pointAt(s, 0);
       c.save();
       c.translate(p.x * U, p.y * U);
       c.rotate(p.angle);
-      c.strokeStyle = 'rgba(255,214,150,0.17)';
-      c.lineWidth = 2.6;
+      c.strokeStyle = 'rgba(255,205,126,0.24)';
+      c.lineWidth = 2.8;
       c.lineCap = 'round';
       c.lineJoin = 'round';
       for (let k = 0; k < 2; k++) {
@@ -259,7 +415,22 @@
         c.lineTo(-8 + k * 9, 7);
         c.stroke();
       }
+      c.strokeStyle = 'rgba(255,238,196,0.18)';
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(-7, 0); c.lineTo(10, 0);
+      c.stroke();
       c.restore();
+    }
+
+    // subtle luminous road dust
+    for (let i = 0; i < 90; i++) {
+      const s = 0.2 + h2(i, 13, 91) * (totalPx - 0.4);
+      const lat = (h2(i, 14, 92) - 0.5) * 0.86;
+      const p = layout.pointAt(s, lat);
+      c.fillStyle = i % 3 === 0 ? 'rgba(255,226,172,0.16)' : 'rgba(214,196,255,0.09)';
+      circle(c, p.x * U, p.y * U, 0.8 + h2(i, 15, 93) * 1.5);
+      c.fill();
     }
 
     c.restore();
@@ -280,21 +451,55 @@
     c.fill();
 
     // earthen purple mist seeping out
-    const mist = c.createRadialGradient(gx - 6, gy, 2, gx - 6, gy, 56);
-    mist.addColorStop(0, 'rgba(148,92,255,0.4)');
-    mist.addColorStop(0.55, 'rgba(88,52,170,0.16)');
+    const mist = c.createRadialGradient(gx - 6, gy, 2, gx - 6, gy, 68);
+    mist.addColorStop(0, 'rgba(174,116,255,0.5)');
+    mist.addColorStop(0.45, 'rgba(102,64,194,0.22)');
     mist.addColorStop(1, 'rgba(50,20,100,0)');
     c.fillStyle = mist;
-    ellipsePath(c, gx - 6, gy, 56, 56, 0);
+    ellipsePath(c, gx - 6, gy, 68, 68, 0);
     c.fill();
 
-    // stone steps
-    c.strokeStyle = 'rgba(190,170,225,0.22)';
+    // carved stone arch framing the portal
+    c.strokeStyle = '#0a0612';
+    c.lineWidth = 10;
+    rr(c, -20, gy - 55, 78, 110, 26);
+    c.stroke();
+    c.strokeStyle = '#4a3d63';
+    c.lineWidth = 6;
+    rr(c, -20, gy - 55, 78, 110, 26);
+    c.stroke();
+    c.strokeStyle = 'rgba(220,196,255,0.23)';
+    c.lineWidth = 1.8;
+    rr(c, -22, gy - 57, 80, 114, 28);
+    c.stroke();
+    // arch keystone runes
+    c.fillStyle = 'rgba(255,203,124,0.5)';
+    for (let i = -1; i <= 1; i++) {
+      starPath(c, gx + 19, gy + i * 24, 4.5, 4, 0.36, 0.3);
+      c.fill();
+    }
+    // hanging chains
+    c.strokeStyle = 'rgba(8,5,14,0.8)';
     c.lineWidth = 3;
-    for (let i = 0; i < 3; i++) {
-      rr(c, -16 + i * 12, gy - 40 + i * 2, 10, 80 - i * 4, 5);
+    c.setLineDash([5, 3]);
+    c.beginPath(); c.moveTo(gx - 30, gy - 48); c.lineTo(gx - 30, gy - 14); c.stroke();
+    c.beginPath(); c.moveTo(gx - 30, gy + 14); c.lineTo(gx - 30, gy + 48); c.stroke();
+    c.setLineDash([]);
+
+    // stone steps
+    const stepG = c.createLinearGradient(-20, 0, 34, 0);
+    stepG.addColorStop(0, 'rgba(206,186,238,0.28)');
+    stepG.addColorStop(1, 'rgba(110,92,148,0.1)');
+    c.strokeStyle = stepG;
+    c.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      rr(c, -18 + i * 10, gy - 42 + i * 1.5, 9, 84 - i * 3, 5);
       c.stroke();
     }
+    // glowing threshold seam
+    c.strokeStyle = 'rgba(172,126,255,0.35)';
+    c.lineWidth = 2.2;
+    c.beginPath(); c.moveTo(4, gy - 34); c.lineTo(4, gy + 34); c.stroke();
 
     // iron grate seen from above
     c.save();
@@ -389,17 +594,39 @@
     // little plaque
     c.save();
     c.translate(gx + 2, gy - 55);
-    c.fillStyle = 'rgba(8,5,14,0.72)';
-    rr(c, -30, -9, 60, 18, 6);
+    c.fillStyle = 'rgba(8,5,14,0.82)';
+    rr(c, -32, -10, 64, 20, 6);
     c.fill();
-    c.strokeStyle = 'rgba(255,205,130,0.28)';
-    c.lineWidth = 1.4;
+    c.strokeStyle = 'rgba(255,205,130,0.42)';
+    c.lineWidth = 1.5;
     c.stroke();
-    c.fillStyle = 'rgba(255,220,160,0.78)';
+    c.strokeStyle = 'rgba(255,205,130,0.16)';
+    c.lineWidth = 1;
+    rr(c, -28, -6.5, 56, 13, 4);
+    c.stroke();
+    c.fillStyle = 'rgba(255,224,170,0.88)';
     c.font = '700 11px Cinzel, Georgia, serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText('ENTRANCE', 0, 0.5);
+    c.restore();
+
+    // warning banner beneath the gate
+    c.save();
+    c.translate(gx + 2, gy + 62);
+    c.fillStyle = 'rgba(30,10,20,0.78)';
+    c.beginPath();
+    c.moveTo(-23, -9); c.lineTo(23, -9); c.lineTo(23, 8); c.lineTo(6, 12); c.lineTo(-23, 8); c.closePath();
+    c.fill();
+    c.strokeStyle = 'rgba(255,178,110,0.38)';
+    c.lineWidth = 1.4;
+    c.stroke();
+    c.fillStyle = 'rgba(255,206,138,0.8)';
+    c.beginPath();
+    c.moveTo(0, -6); c.lineTo(7, 0); c.lineTo(0, 6); c.lineTo(-7, 0); c.closePath();
+    c.fill();
+    c.fillStyle = '#2a1018';
+    c.beginPath(); c.arc(0, 0, 2, 0, Math.PI * 2); c.fill();
     c.restore();
 
     c.restore();
@@ -437,13 +664,32 @@
       c.strokeStyle = '#090610';
       c.lineWidth = 3;
       c.stroke();
-      c.strokeStyle = 'rgba(255,196,130,0.13)';
+      c.strokeStyle = 'rgba(255,196,130,0.24)';
       c.lineWidth = 2.4;
       c.beginPath();
       c.ellipse(0, 0, sw * 0.7, sh * 0.58, 0, Math.PI * 1.05, Math.PI * 1.85);
       c.stroke();
+      c.strokeStyle = 'rgba(0,0,0,0.28)';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(0, 0, sw * 0.62, sh * 0.5, 0, Math.PI * 0.1, Math.PI * 0.85);
+      c.stroke();
+      if (hv > 0.62) {
+        c.fillStyle = 'rgba(255,180,112,0.16)';
+        circle(c, -sw * 0.26, -sh * 0.24, sw * 0.14);
+        c.fill();
+      }
       c.restore();
     }
+
+    // ambient warm pool around the nest rim
+    const nestPool = c.createRadialGradient(nx, ny, rx * 0.35, nx, ny, rx * 1.42);
+    nestPool.addColorStop(0, 'rgba(255,164,72,0.24)');
+    nestPool.addColorStop(0.55, 'rgba(255,124,48,0.1)');
+    nestPool.addColorStop(1, 'rgba(255,100,30,0)');
+    c.fillStyle = nestPool;
+    ellipsePath(c, nx, ny, rx * 1.42, ry * 1.42, 0);
+    c.fill();
 
     // inner woven bowl
     const inner = c.createRadialGradient(nx - rx * 0.1, ny - ry * 0.1, 8, nx, ny, rx * 0.95);
@@ -494,17 +740,30 @@
     c.save();
     c.translate(nx, ny);
     c.scale(1, ry / rx);
-    c.strokeStyle = 'rgba(255,206,130,0.24)';
-    c.lineWidth = 2.6;
-    c.setLineDash([4, 11]);
+    c.strokeStyle = 'rgba(255,214,144,0.38)';
+    c.lineWidth = 3.2;
+    c.setLineDash([6, 12]);
     c.lineDashOffset = 2;
-    circle(c, 0, 0, rx * 0.69);
+    circle(c, 0, 0, rx * 0.7);
     c.stroke();
     c.setLineDash([]);
-    c.strokeStyle = 'rgba(255,206,130,0.13)';
-    c.lineWidth = 1.4;
-    circle(c, 0, 0, rx * 0.6);
+    c.strokeStyle = 'rgba(255,206,130,0.2)';
+    c.lineWidth = 2;
+    circle(c, 0, 0, rx * 0.61);
     c.stroke();
+    // tiny rune diamonds spaced between the coins
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.18;
+      c.save();
+      c.translate(Math.cos(a) * rx * 0.7, Math.sin(a) * rx * 0.7);
+      c.rotate(a + Math.PI / 4);
+      c.fillStyle = 'rgba(255,220,150,0.5)';
+      c.fillRect(-3, -3, 6, 6);
+      c.strokeStyle = 'rgba(70,34,10,0.65)';
+      c.lineWidth = 1;
+      c.strokeRect(-3, -3, 6, 6);
+      c.restore();
+    }
     c.restore();
 
     // gold coins, tiny gems & shells tucked in the straw
@@ -585,6 +844,24 @@
       c.stroke();
       c.restore();
     }
+    // last layer of ember motes and golden sparkles over the hoard
+    for (let i = 0; i < 26; i++) {
+      const a = h2(i, 121, 111) * Math.PI * 2;
+      const rad = 0.2 + h2(i, 122, 112) * 0.66;
+      const sx = nx + Math.cos(a) * rx * rad, sy = ny + Math.sin(a) * ry * rad;
+      const tw = 0.35 + h2(i, 123, 113) * 0.55;
+      c.fillStyle = `rgba(255,230,160,${tw})`;
+      circle(c, sx, sy, 1.1 + h2(i, 124, 114) * 1.8);
+      c.fill();
+      if (i % 5 === 0) {
+        c.strokeStyle = `rgba(255,244,202,${0.5 * tw})`;
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.moveTo(sx - 4, sy); c.lineTo(sx + 4, sy);
+        c.moveTo(sx, sy - 4); c.lineTo(sx, sy + 4);
+        c.stroke();
+      }
+    }
     c.restore();
   }
 
@@ -616,30 +893,61 @@
       c.lineWidth = 3;
       c.stroke();
       ellipsePath(c, x, y, 13, 11.5, 0);
-      c.fillStyle = '#170d0e';
+      c.fillStyle = '#140a0b';
       c.fill();
-      for (let i = 0; i < 5; i++) {
-        const a = i * 1.3 + hv * 4;
-        circle(c, x + Math.cos(a) * 6, y + Math.sin(a) * 5, 3.6);
-        c.fillStyle = i % 2 ? '#ff9a2e' : '#ffd45a';
+      // glowing coals with hot core
+      const coalGlow = c.createRadialGradient(x, y, 1, x, y, 14);
+      coalGlow.addColorStop(0, 'rgba(255,228,132,0.82)');
+      coalGlow.addColorStop(0.45, 'rgba(255,128,36,0.62)');
+      coalGlow.addColorStop(1, 'rgba(255,80,20,0)');
+      c.fillStyle = coalGlow;
+      ellipsePath(c, x, y, 15, 13, 0);
+      c.fill();
+      for (let i = 0; i < 7; i++) {
+        const a = i * 0.91 + hv * 4;
+        circle(c, x + Math.cos(a) * 6, y + Math.sin(a) * 5, 3.1 + (i % 2) * 0.8);
+        c.fillStyle = i % 3 === 0 ? '#fff0a8' : i % 2 ? '#ff9a2e' : '#ffd45a';
         c.fill();
       }
       ellipsePath(c, x, y, 9, 7.5, 0);
-      c.fillStyle = 'rgba(255,120,30,0.35)';
+      c.fillStyle = 'rgba(255,120,30,0.4)';
       c.fill();
-      torches.push({ x: d.x, y: d.y, size: 0.85, phase: hv * 7 });
+      // metal rim highlights
+      c.strokeStyle = 'rgba(255,196,130,0.3)';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(x, y, 18, 16, 0, Math.PI * 1.05, Math.PI * 1.8);
+      c.stroke();
+      // carved rune on the rim
+      c.fillStyle = 'rgba(255,210,140,0.55)';
+      starPath(c, x + 19, y + 5, 3.4, 4, 0.4, 0.2);
+      c.fill();
+      torches.push({ x: d.x, y: d.y, size: 0.9, phase: hv * 7 });
     } else if (d.type === 'crystal') {
       const teal = hv < 0.5;
       const cols = teal ? ['#8ff7ff', '#37d8df', '#1f8fa9', '#b9fff2'] : ['#d9b8ff', '#9a6bff', '#5b3cc4', '#f0dcff'];
       const glow = teal ? 'rgba(80,230,235,0.20)' : 'rgba(156,110,255,0.22)';
-      const halo = c.createRadialGradient(x, y, 2, x, y, 46);
+      const halo = c.createRadialGradient(x, y, 2, x, y, 52);
       halo.addColorStop(0, glow);
+      halo.addColorStop(0.55, teal ? 'rgba(50,190,205,0.08)' : 'rgba(130,90,230,0.09)');
       halo.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = halo;
-      c.fillRect(x - 50, y - 50, 100, 100);
-      c.fillStyle = 'rgba(0,0,0,0.45)';
-      ellipsePath(c, x + 3, y + 14, 27, 12, 0);
+      c.fillRect(x - 56, y - 56, 112, 112);
+      c.fillStyle = 'rgba(0,0,0,0.5)';
+      ellipsePath(c, x + 3, y + 15, 30, 13, 0);
       c.fill();
+      // reflected crystal glow on the floor
+      c.fillStyle = teal ? 'rgba(84,220,230,0.12)' : 'rgba(150,106,255,0.12)';
+      ellipsePath(c, x + 1, y + 17, 22, 8, 0);
+      c.fill();
+      // stone shard base
+      for (let k = 0; k < 4; k++) {
+        const ba = k * 1.6 + hv;
+        ellipsePath(c, x + Math.cos(ba) * 17, y + 12 + Math.sin(ba) * 5, 7, 4, ba);
+        c.fillStyle = `hsl(250,13%,${16 + k * 3}%)`;
+        c.fill();
+        c.strokeStyle = '#090610'; c.lineWidth = 1.6; c.stroke();
+      }
       const shards = [
         [-16, 6, -5, 22, 14],
         [10, 8, 8, 24, 17],
@@ -670,11 +978,27 @@
         c.lineWidth = 2.6;
         c.lineJoin = 'round';
         c.stroke();
-        c.strokeStyle = 'rgba(255,255,255,0.48)';
+        c.strokeStyle = 'rgba(255,255,255,0.58)';
         c.lineWidth = 1.5;
         c.beginPath(); c.moveTo(-sw * 0.16, -sh * 0.38); c.lineTo(-sw * 0.25, -sh * 0.04); c.lineTo(-sw * 0.12, sh * 0.18); c.stroke();
+        // inner facet line and glint
+        c.strokeStyle = 'rgba(255,255,255,0.25)';
+        c.lineWidth = 1.1;
+        c.beginPath(); c.moveTo(sw * 0.08, -sh * 0.46); c.lineTo(sw * 0.16, -sh * 0.02); c.lineTo(sw * 0.05, sh * 0.25); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,0.6)';
+        starPath(c, -sw * 0.1, -sh * 0.16, 3.2, 4, 0.25, 0.4);
+        c.fill();
         c.restore();
       });
+      // floating sparkles around crystal cluster
+      for (let k = 0; k < 4; k++) {
+        const sa = k * 1.7 + hv * 7;
+        const sx = x + Math.cos(sa) * (20 + hv * 16);
+        const sy = y - 6 + Math.sin(sa) * (16 + hv * 12);
+        c.fillStyle = teal ? 'rgba(190,254,255,0.8)' : 'rgba(235,216,255,0.8)';
+        starPath(c, sx, sy, 2.6 + (k % 2), 4, 0.25, sa);
+        c.fill();
+      }
     } else if (d.type === 'rubble' || d.type === 'bones') {
       c.fillStyle = 'rgba(0,0,0,0.4)';
       ellipsePath(c, x + 2, y + 8, 30, 17, 0);
@@ -757,21 +1081,113 @@
         c.fill();
         circle(c, px + 4 * s, py - 1.5 * s, 1.4 * s);
         c.fill();
+        // glowing spores drifting above the caps
+        const halo2 = c.createRadialGradient(px, py - 6 * s, 1, px, py - 6 * s, 15 * s);
+        halo2.addColorStop(0, col.startsWith('#') ? col + '44' : 'rgba(150,240,220,0.25)');
+        halo2.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = halo2;
+        circle(c, px, py - 6 * s, 15 * s);
+        c.fill();
+        if (i % 2 === 0) {
+          c.fillStyle = 'rgba(220,255,240,0.55)';
+          circle(c, px - 13 * s, py - 15 * s, 1.3 * s);
+          c.fill();
+          circle(c, px + 12 * s, py - 19 * s, 1 * s);
+          c.fill();
+        }
       }
+    }
+    c.restore();
+  }
+
+  function drawAmbientLighting(c, layout) {
+    const W = layout.cols * U, H = layout.rows * U;
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const glow = (x, y, radius, r, g, b, a) => {
+      const gr = c.createRadialGradient(x, y, 2, x, y, radius);
+      gr.addColorStop(0, `rgba(${r},${g},${b},${a})`);
+      gr.addColorStop(0.5, `rgba(${r},${g},${b},${a * 0.32})`);
+      gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      c.fillStyle = gr;
+      circle(c, x, y, radius);
+      c.fill();
+    };
+    // gate portal aura
+    glow(layout.gate.x * U + 12, layout.gate.y * U, 125, 132, 78, 255, 0.2);
+    // nest hoard warmth
+    glow(layout.nest.x * U, layout.nest.y * U, layout.nest.rx * U * 1.5, 255, 146, 58, 0.16);
+    // decor lights
+    for (const d of layout.decor) {
+      const x = d.x * U, y = d.y * U;
+      if (d.type === 'brazier') glow(x, y, 105, 255, 126, 46, 0.2);
+      else if (d.type === 'crystal') {
+        if ((d.h || 0.5) < 0.5) glow(x, y, 86, 70, 224, 230, 0.15);
+        else glow(x, y, 86, 156, 104, 255, 0.15);
+      } else if (d.type === 'mushroom') glow(x, y, 72, 94, 218, 204, 0.09);
+    }
+    // tiny drifting dust motes caught in the light
+    for (let i = 0; i < 70; i++) {
+      const x = 20 + h2(i, 131, 121) * (W - 40);
+      const y = 20 + h2(i, 132, 122) * (H - 40);
+      const a = 0.05 + h2(i, 133, 123) * 0.1;
+      c.fillStyle = i % 3 === 0 ? `rgba(255,214,150,${a})` : `rgba(196,178,255,${a * 0.8})`;
+      circle(c, x, y, 0.8 + h2(i, 134, 124) * 1.6);
+      c.fill();
     }
     c.restore();
   }
 
   function drawBoardBorder(c, W, H) {
     c.save();
+    // deep outer wall drop shadow
+    c.strokeStyle = 'rgba(0,0,0,0.55)';
+    c.lineWidth = 22;
+    rr(c, 11, 11, W - 22, H - 22, 28);
+    c.stroke();
     c.strokeStyle = '#07050d';
     c.lineWidth = 14;
     rr(c, 7, 7, W - 14, H - 14, 24);
     c.stroke();
-    c.strokeStyle = 'rgba(190,160,230,0.11)';
-    c.lineWidth = 2;
+    // metal inlay frame
+    const fg = c.createLinearGradient(0, 0, W, H);
+    fg.addColorStop(0, 'rgba(214,182,255,0.24)');
+    fg.addColorStop(0.5, 'rgba(130,104,175,0.12)');
+    fg.addColorStop(1, 'rgba(255,196,126,0.18)');
+    c.strokeStyle = fg;
+    c.lineWidth = 2.2;
     rr(c, 14, 14, W - 28, H - 28, 20);
     c.stroke();
+    c.strokeStyle = 'rgba(190,160,230,0.09)';
+    c.lineWidth = 1;
+    rr(c, 19, 19, W - 38, H - 38, 17);
+    c.stroke();
+    // corner brackets and rivets
+    const corners = [[0, 0, 1, 1], [W, 0, -1, 1], [0, H, 1, -1], [W, H, -1, -1]];
+    for (const [cx, cy, sx, sy] of corners) {
+      c.strokeStyle = 'rgba(10,6,18,0.9)';
+      c.lineWidth = 8;
+      c.beginPath();
+      c.moveTo(cx + sx * 8, cy + sy * 44);
+      c.lineTo(cx + sx * 8, cy + sy * 24);
+      c.quadraticCurveTo(cx + sx * 8, cy + sy * 8, cx + sx * 24, cy + sy * 8);
+      c.lineTo(cx + sx * 44, cy + sy * 8);
+      c.stroke();
+      c.strokeStyle = 'rgba(204,174,245,0.34)';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(cx + sx * 8, cy + sy * 44);
+      c.lineTo(cx + sx * 8, cy + sy * 24);
+      c.quadraticCurveTo(cx + sx * 8, cy + sy * 8, cx + sx * 24, cy + sy * 8);
+      c.lineTo(cx + sx * 44, cy + sy * 8);
+      c.stroke();
+      c.fillStyle = '#f2cc8c';
+      circle(c, cx + sx * 13, cy + sy * 13, 3.4);
+      c.fill();
+      c.strokeStyle = '#1a1022';
+      c.lineWidth = 1.4;
+      c.stroke();
+    }
     c.restore();
   }
 
@@ -801,6 +1217,7 @@
     const torches = [];
     drawGate(c, layout, torches);
     for (const d of layout.decor) drawDecorBase(c, d, torches);
+    drawAmbientLighting(c, layout);
     drawBoardBorder(c, W, H);
     return { canvas: cv, torches };
   }
