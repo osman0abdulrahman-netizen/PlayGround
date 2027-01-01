@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0813">
+  <meta name="description" content="Lair Defense: Dungeon of the Three Eggs — a dark fantasy tower defense. Summon fire, ice and poison dragons to defend your nest from ten waves of invaders.">
+  <title>Lair Defense · Dungeon of the Three Eggs</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23140f24'/%3E%3Cpath d='M32 9c11 0 17 13 17 25 0 12-7 21-17 21S15 46 15 34C15 22 21 9 32 9z' fill='%23ff8a3d' stroke='%23ffd36a' stroke-width='3'/%3E%3Ccircle cx='25' cy='27' r='4' fill='%23fff2c9'/%3E%3Ccircle cx='39' cy='27' r='4' fill='%23fff2c9'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ============ TOP HUD ============ -->
+    <header id="hud" aria-label="Game status">
+      <div class="brand">
+        <span class="brand-sigil" aria-hidden="true">
+          <svg viewBox="0 0 64 64" role="img">
+            <defs>
+              <radialGradient id="sigBg" cx="38%" cy="28%" r="80%">
+                <stop offset="0" stop-color="#5a2b38"/><stop offset=".55" stop-color="#2b1835"/><stop offset="1" stop-color="#130c20"/>
+              </radialGradient>
+              <linearGradient id="sigGold" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff0b8"/><stop offset=".45" stop-color="#ffc554"/><stop offset="1" stop-color="#d67a22"/>
+              </linearGradient>
+              <linearGradient id="sigEgg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffd0a1"/><stop offset=".4" stop-color="#ff7a45"/><stop offset="1" stop-color="#a12636"/>
+              </linearGradient>
+            </defs>
+            <path d="M32 3 57 13v20c0 14-10 23-25 28C17 56 7 47 7 33V13z" fill="url(#sigBg)" stroke="url(#sigGold)" stroke-width="2.6"/>
+            <path d="M32 13c7.5 0 12.5 8.2 12.5 16.5C44.5 39 39 46 32 46s-12.5-7-12.5-16.5C19.5 21.2 24.5 13 32 13z" fill="url(#sigEgg)" stroke="#3a1320" stroke-width="1.8"/>
+            <path d="M25.5 28.5c2.1-1.4 4.2-1.4 6.5 0M38.5 28.5c-2.1-1.4-4.2-1.4-6.5 0" fill="none" stroke="#3a1320" stroke-width="2" stroke-linecap="round"/>
+            <path d="M27 35.5c3 2.2 7 2.2 10 0" fill="none" stroke="#3a1320" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M16 21c-5 1.5-8 5-8.5 10 3.2-2.5 6-3.2 8.8-3.2M48 21c5 1.5 8 5 8.5 10-3.2-2.5-6-3.2-8.8-3.2" fill="none" stroke="url(#sigGold)" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1>Lair Defense</h1>
+          <span>Dungeon of Three Eggs</span>
+        </div>
+      </div>
+
+      <div class="stats" role="group" aria-label="Resources">
+        <div class="stat stat-gold" id="stat-gold" title="Gold — earned by defeating invaders">
+          <span class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#7a3d10"/><circle cx="16" cy="16" r="12" fill="#ffc64f"/><circle cx="16" cy="16" r="8.6" fill="#f39a2c"/><path d="M16 9.6l2.1 4.3 4.7.7-3.4 3.3.8 4.7-4.2-2.2-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z" fill="#ffe9a3"/></svg>
+          </span>
+          <span class="stat-copy">
+            <span class="stat-label">Gold</span>
+            <strong class="stat-value" id="gold-value">250</strong>
+          </span>
+        </div>
+
+        <div class="stat stat-wave" id="stat-wave" title="Wave">
+          <span class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><path d="M6 26 24 8l-3.5-.8L25 4l3 3-3.2 4.5L24 8 8 26z" fill="#d7ddf2"/><path d="M26 26 8 8l3.5-.8L7 4 4 7l3.2 4.5L8 8l18 18z" fill="#a98bff"/><path d="M7 22l3 3M25 22l-3 3" stroke="#ffcf6a" stroke-width="2.4" stroke-linecap="round"/></svg>
+          </span>
+          <span class="stat-copy">
+            <span class="stat-label">Wave</span>
+            <span class="stat-value"><span id="wave-value">1</span><small>/10</small></span>
+          </span>
+          <span class="wave-dots" id="wave-dots" aria-hidden="true"></span>
+        </div>
+
+        <div class="stat stat-eggs" id="stat-eggs" title="Dragon eggs still safe (carried eggs can be recovered!)">
+          <span class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><path d="M16 3c6 0 10 7.2 10 14.2C26 24.6 21.5 29 16 29S6 24.6 6 17.2C6 10.2 10 3 16 3z" fill="#ff7598" stroke="#43122e" stroke-width="2"/><path d="M11.5 13.5c.8-3 2.4-5.3 4.2-6.6" fill="none" stroke="#ffe2ec" stroke-width="2" stroke-linecap="round" opacity=".8"/><circle cx="19.5" cy="18.5" r="1.5" fill="#ffd9a8"/><circle cx="13.5" cy="21" r="1.2" fill="#ffd9a8"/></svg>
+          </span>
+          <span class="stat-copy">
+            <span class="stat-label">Eggs</span>
+            <span class="egg-line">
+              <span class="egg-pips" id="egg-pips" aria-hidden="true">
+                <i class="egg-pip ruby"></i><i class="egg-pip amethyst"></i><i class="egg-pip emerald"></i>
+              </span>
+              <span class="stat-value egg-count"><span id="eggs-value">3</span><small>/3</small></span>
+            </span>
+          </span>
+        </div>
+      </div>
+
+      <div class="hud-actions" role="group" aria-label="Game controls">
+        <button id="speed-btn" class="icon-btn speed-btn" type="button" aria-label="Toggle game speed" title="Game speed (F)">
+          <span id="speed-label">1×</span>
+        </button>
+        <button id="pause-btn" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/></svg>
+        </button>
+        <button id="sound-btn" class="icon-btn" type="button" aria-label="Mute sound" title="Sound (M)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 3.7V5.8L7.5 9.5H4z" fill="currentColor"/><path class="sound-wave" d="M15.2 9a4.2 4.2 0 0 1 0 6M17.8 6.5a7.6 7.6 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-cross" d="M15.5 9.5l5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ============ GAME STAGE ============ -->
+    <main id="stage">
+      <canvas id="game" aria-label="Dungeon battlefield"></canvas>
+
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="banner" aria-live="polite">
+        <span class="banner-kicker" id="banner-kicker"></span>
+        <strong class="banner-title" id="banner-title"></strong>
+      </div>
+
+      <!-- Selected tower panel -->
+      <section id="tower-panel" class="tower-panel" aria-label="Selected dragon" hidden>
+        <button id="tp-close" class="tp-close" type="button" aria-label="Close dragon panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+        </button>
+        <div class="tp-head">
+          <span class="tp-portrait"><canvas id="tp-portrait" width="144" height="144"></canvas></span>
+          <div class="tp-title-wrap">
+            <h2 class="tp-name"><span id="tp-name">Fire Dragon</span><span class="tp-level" id="tp-level">Lv. 1</span></h2>
+            <p class="tp-desc" id="tp-desc"></p>
+          </div>
+        </div>
+        <div class="tp-stats">
+          <div class="tp-stat"><span id="tp-stat1-label">Damage</span><strong id="tp-stat1-value">30</strong></div>
+          <div class="tp-stat"><span id="tp-stat2-label">Rate</span><strong id="tp-stat2-value">1.1/s</strong></div>
+          <div class="tp-stat"><span id="tp-stat3-label">Range</span><strong id="tp-stat3-value">2.6</strong></div>
+        </div>
+        <div class="tp-actions">
+          <button id="tp-upgrade" class="btn btn-gold tp-upgrade" type="button">
+            <span class="btn-label" id="tp-upgrade-label">Upgrade</span>
+            <span class="btn-cost" id="tp-upgrade-cost"><svg class="coin-inline" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#ffc64f" stroke="#8b4511" stroke-width="1.4"/><circle cx="10" cy="10" r="5.2" fill="#f39a2c"/></svg>85</span>
+          </button>
+          <button id="tp-sell" class="btn btn-ghost tp-sell" type="button">
+            <span class="btn-label">Sell</span>
+            <span class="btn-cost" id="tp-sell-value">+49</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============ BOTTOM DOCK ============ -->
+    <footer id="dock">
+      <div class="dock-wave">
+        <button id="wave-btn" class="wave-btn" type="button">
+          <span class="wave-btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><path d="M6 26 24 8l-3.5-.8L25 4l3 3-3.2 4.5L24 8 8 26z" fill="currentColor"/><path d="M26 26 8 8l3.5-.8L7 4 4 7l3.2 4.5L8 8l18 18z" fill="currentColor" opacity=".7"/></svg>
+          </span>
+          <span class="wave-btn-text">
+            <strong id="wave-btn-title">Start Wave 1</strong>
+            <small id="wave-btn-sub">The invaders are gathering…</small>
+          </span>
+          <span class="wave-progress" id="wave-progress" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div class="tower-cards" role="group" aria-label="Summon a dragon">
+        <button class="tower-card fire" type="button" data-tower="fire" aria-pressed="false" title="Fire Dragon (1) — high single-target damage">
+          <span class="tower-portrait"><canvas class="portrait-canvas" width="144" height="144" aria-hidden="true"></canvas></span>
+          <span class="tower-info">
+            <span class="tower-name">Fire Dragon</span>
+            <span class="tower-desc">Single-target burst</span>
+            <span class="tower-cost"><svg class="coin-inline" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#ffc64f" stroke="#8b4511" stroke-width="1.4"/><circle cx="10" cy="10" r="5.2" fill="#f39a2c"/><path d="M10 6l1.2 2.5 2.7.4-2 1.9.5 2.7L10 12.2 7.6 13.5l.5-2.7-2-1.9 2.7-.4z" fill="#ffe9a3"/></svg>70</span>
+          </span>
+          <kbd class="hotkey">1</kbd>
+        </button>
+
+        <button class="tower-card ice" type="button" data-tower="ice" aria-pressed="false" title="Ice Dragon (2) — slows invaders">
+          <span class="tower-portrait"><canvas class="portrait-canvas" width="144" height="144" aria-hidden="true"></canvas></span>
+          <span class="tower-info">
+            <span class="tower-name">Ice Dragon</span>
+            <span class="tower-desc">Chills &amp; slows</span>
+            <span class="tower-cost"><svg class="coin-inline" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#ffc64f" stroke="#8b4511" stroke-width="1.4"/><circle cx="10" cy="10" r="5.2" fill="#f39a2c"/><path d="M10 6l1.2 2.5 2.7.4-2 1.9.5 2.7L10 12.2 7.6 13.5l.5-2.7-2-1.9 2.7-.4z" fill="#ffe9a3"/></svg>80</span>
+          </span>
+          <kbd class="hotkey">2</kbd>
+        </button>
+
+        <button class="tower-card poison" type="button" data-tower="poison" aria-pressed="false" title="Poison Dragon (3) — damage over time">
+          <span class="tower-portrait"><canvas class="portrait-canvas" width="144" height="144" aria-hidden="true"></canvas></span>
+          <span class="tower-info">
+            <span class="tower-name">Poison Dragon</span>
+            <span class="tower-desc">Venom over time</span>
+            <span class="tower-cost"><svg class="coin-inline" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#ffc64f" stroke="#8b4511" stroke-width="1.4"/><circle cx="10" cy="10" r="5.2" fill="#f39a2c"/><path d="M10 6l1.2 2.5 2.7.4-2 1.9.5 2.7L10 12.2 7.6 13.5l.5-2.7-2-1.9 2.7-.4z" fill="#ffe9a3"/></svg>90</span>
+          </span>
+          <kbd class="hotkey">3</kbd>
+        </button>
+      </div>
+
+      <div class="dock-note" id="dock-note">
+        <span class="dock-note-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.4L21 9l-5 4.3L17.5 20 12 16.4 6.5 20 8 13.3 3 9l6.6-.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </span>
+        <p id="dock-note-text">Pick a dragon, then tap a <b>rune tile</b> beside the path to summon it.</p>
+      </div>
+    </footer>
+
+    <!-- ============ INTRO OVERLAY ============ -->
+    <div id="intro-overlay" class="overlay intro-overlay" role="dialog" aria-modal="true" aria-labelledby="intro-title">
+      <div class="intro-card">
+        <div class="intro-crest" aria-hidden="true">
+          <svg viewBox="0 0 120 80">
+            <defs>
+              <linearGradient id="crestGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1bd"/><stop offset=".5" stop-color="#ffc355"/><stop offset="1" stop-color="#cf7624"/></linearGradient>
+              <linearGradient id="crestEgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd6a8"/><stop offset=".4" stop-color="#ff7245"/><stop offset="1" stop-color="#981c3a"/></linearGradient>
+            </defs>
+            <path d="M8 36c14-19 28-23 42-19M112 36c-14-19-28-23-42-19" fill="none" stroke="url(#crestGold)" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M16 44c10-15 20-20 31-18M104 44c-10-15-20-20-31-18" fill="none" stroke="url(#crestGold)" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+            <path d="M46 54 60 66l14-12" fill="none" stroke="url(#crestGold)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M60 13c14 0 23 15 23 30 0 15-9 27-23 27S37 58 37 43c0-15 9-30 23-30z" fill="url(#crestEgg)" stroke="#37101f" stroke-width="2.8"/>
+            <path d="M47 36c4-2.6 8-2.6 12 0M73 36c-4-2.6-8-2.6-12 0" fill="none" stroke="#37101f" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M50 49c6 4.5 14 4.5 20 0" fill="none" stroke="#37101f" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="45" cy="24" r="3" fill="#fff2c9" opacity=".65"/>
+          </svg>
+        </div>
+        <p class="intro-eyebrow">A dark fantasy tower defense</p>
+        <h1 class="intro-title" id="intro-title"><span>Lair</span> <span>Defense</span></h1>
+        <p class="intro-tagline">Dungeon of the Three Eggs</p>
+        <p class="intro-lede">Human invaders are marching on your nest. Summon dragon guardians, breathe fire, frost and venom, and keep all three eggs out of their hands for ten waves.</p>
+        <div class="intro-roles" aria-label="Dragon roles">
+          <div class="role-chip fire"><i></i><b>Fire</b><span>Burst damage</span></div>
+          <div class="role-chip ice"><i></i><b>Ice</b><span>Slows invaders</span></div>
+          <div class="role-chip poison"><i></i><b>Poison</b><span>Venom over time</span></div>
+        </div>
+        <button id="start-btn" class="btn-primary intro-start" type="button">Start Game</button>
+        <p class="intro-foot"><span>10 waves</span><i></i><span>3 dragon breeds</span><i></i><span>3 eggs to protect</span></p>
+      </div>
+    </div>
+
+    <!-- ============ PAUSE OVERLAY ============ -->
+    <div id="pause-overlay" class="overlay pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+      <div class="pause-card">
+        <div class="pause-ornament" aria-hidden="true">❖</div>
+        <h2 id="pause-title">Paused</h2>
+        <p>The invaders will wait. Your dragons will not.</p>
+        <div class="pause-actions">
+          <button id="resume-btn" class="btn-primary" type="button">Resume</button>
+          <button id="restart-btn" class="btn btn-ghost" type="button">Restart Run</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ RESULT OVERLAY ============ -->
+    <div id="result-overlay" class="overlay result-overlay" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="result-card" id="result-card">
+        <div class="result-emblem" id="result-emblem" aria-hidden="true"></div>
+        <p class="result-kicker" id="result-kicker">Victory</p>
+        <h2 id="result-title">The Lair Holds!</h2>
+        <p class="result-sub" id="result-sub"></p>
+        <div class="result-stats">
+          <div><span>Waves survived</span><strong id="result-waves">10 / 10</strong></div>
+          <div><span>Invaders slain</span><strong id="result-kills">0</strong></div>
+          <div><span>Gold earned</span><strong id="result-gold">0</strong></div>
+          <div><span>Eggs saved</span><strong id="result-eggs">3 / 3</strong></div>
+        </div>
+        <button id="result-btn" class="btn-primary" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/units.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

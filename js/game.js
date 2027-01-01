@@ -1,0 +1,1585 @@
+/* Lair Defense — game state, combat, economy, waves, input & UI */
+(function (global) {
+  'use strict';
+
+  const L = global.LAIR;
+  const TT = L.TOWER_TYPES;
+  const Units = global.Units;
+  const Sfx = global.Sfx;
+  const Art = global.Art;
+  const $ = (id) => document.getElementById(id);
+
+  const TAU = Math.PI * 2;
+  const SPEEDS = [1, 2, 3];
+  const MAX_PARTICLES = 480;
+
+  const state = {
+    phase: 'menu', paused: false, speed: 1, booted: false,
+    layoutKey: null, layout: null, board: null,
+    tile: 48, ox: 0, oy: 0, boardW: 0, boardH: 0, cssW: 1, cssH: 1, dpr: 1,
+    time: 0, gold: L.STARTING_GOLD, goldEarned: 0, kills: 0, wavesCleared: 0, eggsLost: 0,
+    wave: 1, waveActive: false, schedule: [], waveTotal: 0, waveResolved: 0, spawnIndex: 0, waveElapsed: 0,
+    enemies: [], towers: [], towerByCell: new Map(), projectiles: [], particles: [], floats: [], eggs: [],
+    buildType: null, selectedTower: null, hoverCell: null,
+    shake: 0, dangerFlash: 0, overTimer: 0
+  };
+
+  const el = {};
+  const ui = {
+    gold: null, wave: null, dotsKey: null, pipsKey: null, waveBtnKey: null, progress: null,
+    cardsKey: null, panelKey: null, panelAfford: null, noteKey: null, cursor: null
+  };
+
+  let canvas, ctx;
+  let uid = 1;
+  let lastFrame = 0;
+  let toastTimer = 0, bannerTimer = 0, goldBumpTimer = 0;
+
+  /* ------------------------------------------------------------------ */
+  /* Small helpers                                                       */
+  /* ------------------------------------------------------------------ */
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const cellKey = (c, r) => c + ',' + r;
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function angleLerp(current, target, t) {
+    let d = (target - current) % TAU;
+    if (d > Math.PI) d -= TAU;
+    if (d < -Math.PI) d += TAU;
+    return current + d * t;
+  }
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* DOM shortcuts                                                       */
+  /* ------------------------------------------------------------------ */
+  function cacheElements() {
+    canvas = $('game');
+    ctx = canvas.getContext('2d');
+    el.stage = $('stage');
+    el.toast = $('toast');
+    el.banner = $('banner');
+    el.bannerKicker = $('banner-kicker');
+    el.bannerTitle = $('banner-title');
+    el.towerPanel = $('tower-panel');
+    el.tpClose = $('tp-close');
+    el.tpPortrait = $('tp-portrait');
+    el.tpName = $('tp-name');
+    el.tpLevel = $('tp-level');
+    el.tpDesc = $('tp-desc');
+    el.tpLabels = [$('tp-stat1-label'), $('tp-stat2-label'), $('tp-stat3-label')];
+    el.tpValues = [$('tp-stat1-value'), $('tp-stat2-value'), $('tp-stat3-value')];
+    el.tpUpgrade = $('tp-upgrade');
+    el.tpUpgradeLabel = $('tp-upgrade-label');
+    el.tpUpgradeCost = $('tp-upgrade-cost');
+    el.tpSell = $('tp-sell');
+    el.tpSellValue = $('tp-sell-value');
+    el.waveBtn = $('wave-btn');
+    el.waveBtnTitle = $('wave-btn-title');
+    el.waveBtnSub = $('wave-btn-sub');
+    el.waveProgress = $('wave-progress');
+    el.towerCards = Array.from(document.querySelectorAll('.tower-card'));
+    el.dockNote = $('dock-note-text');
+    el.introOverlay = $('intro-overlay');
+    el.startBtn = $('start-btn');
+    el.pauseOverlay = $('pause-overlay');
+    el.resumeBtn = $('resume-btn');
+    el.restartBtn = $('restart-btn');
+    el.resultOverlay = $('result-overlay');
+    el.resultCard = $('result-card');
+    el.resultEmblem = $('result-emblem');
+    el.resultKicker = $('result-kicker');
+    el.resultTitle = $('result-title');
+    el.resultSub = $('result-sub');
+    el.resultWaves = $('result-waves');
+    el.resultKills = $('result-kills');
+    el.resultGold = $('result-gold');
+    el.resultEggs = $('result-eggs');
+    el.resultBtn = $('result-btn');
+    el.goldValue = $('gold-value');
+    el.waveValue = $('wave-value');
+    el.waveDots = $('wave-dots');
+    el.eggPips = Array.from(document.querySelectorAll('#egg-pips .egg-pip'));
+    el.eggsValue = $('eggs-value');
+    el.statGold = $('stat-gold');
+    el.speedBtn = $('speed-btn');
+    el.speedLabel = $('speed-label');
+    el.pauseBtn = $('pause-btn');
+    el.soundBtn = $('sound-btn');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Layout, board & canvas sizing                                       */
+  /* ------------------------------------------------------------------ */
+  function pickLayoutKey(w, h) {
+    const portrait = w / Math.max(1, h) < 0.8;
+    return (window.innerWidth <= 700 || portrait) ? 'mobile' : 'desktop';
+  }
+
+  function fitBoard() {
+    const layout = state.layout;
+    if (!layout) return;
+    const pad = state.layoutKey === 'mobile' ? 5 : 20;
+    const availW = Math.max(40, state.cssW - pad * 2);
+    const availH = Math.max(40, state.cssH - pad * 2);
+    const tile = Math.max(12, Math.min(availW / layout.cols, availH / layout.rows));
+    state.tile = Math.floor(tile * 100) / 100;
+    state.boardW = state.tile * layout.cols;
+    state.boardH = state.tile * layout.rows;
+    state.ox = Math.round((state.cssW - state.boardW) / 2);
+    state.oy = Math.round((state.cssH - state.boardH) / 2);
+  }
+
+  function applyLayout(key) {
+    state.layoutKey = key;
+    state.layout = L.createLayout(key);
+    state.board = Art.buildBoard(state.layout);
+    state.towerByCell = new Map();
+    state.hoverCell = null;
+    fitBoard();
+  }
+
+  function handleResize() {
+    if (!el.stage) return;
+    const rect = el.stage.getBoundingClientRect();
+    const cssW = Math.max(1, Math.round(rect.width));
+    const cssH = Math.max(1, Math.round(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const changed = cssW !== state.cssW || cssH !== state.cssH || dpr !== state.dpr;
+    state.cssW = cssW; state.cssH = cssH; state.dpr = dpr;
+    if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+    }
+    const key = pickLayoutKey(cssW, cssH);
+    if (!state.layout || key !== state.layoutKey) {
+      applyLayout(key);
+      if (state.phase === 'playing') {
+        const active = state.towers.length > 0 || state.waveActive || state.wavesCleared > 0;
+        resetRun('playing');
+        if (active) showToast('The dungeon reshaped — your defense begins anew.', 'info', 2600);
+      } else if (state.phase === 'menu') {
+        resetRun('menu');
+      } else {
+        // Keep the result overlay on screen while the board behind it is rebuilt.
+        state.enemies = []; state.towers = []; state.projectiles = []; state.particles = []; state.floats = [];
+        state.towerByCell = new Map(); state.selectedTower = null; state.buildType = null;
+        state.eggs = makeEggs();
+        ui.pipsKey = null; ui.panelKey = null;
+      }
+    } else if (changed) {
+      fitBoard();
+    }
+  }
+
+  function makeEggs() {
+    return state.layout.eggs.map((p, i) => ({
+      id: i, homeX: p.x, homeY: p.y, x: p.x, y: p.y, state: 'nest', carrier: null,
+      pal: L.EGG_PALETTES[i], fromX: 0, fromY: 0, rt: 0, rdur: 1
+    }));
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Run state                                                           */
+  /* ------------------------------------------------------------------ */
+  function resetRun(phase) {
+    clearTimeout(state.overTimer); state.overTimer = 0;
+    clearTimeout(bannerTimer); clearTimeout(toastTimer);
+    state.phase = phase;
+    state.paused = false;
+    state.speed = 1;
+    state.gold = L.STARTING_GOLD;
+    state.goldEarned = 0; state.kills = 0; state.wavesCleared = 0; state.eggsLost = 0;
+    state.wave = 1; state.waveActive = false; state.schedule = [];
+    state.waveTotal = 0; state.waveResolved = 0; state.spawnIndex = 0; state.waveElapsed = 0;
+    state.enemies = []; state.towers = []; state.towerByCell = new Map();
+    state.projectiles = []; state.particles = []; state.floats = [];
+    state.buildType = null; state.selectedTower = null; state.hoverCell = null;
+    state.shake = 0; state.dangerFlash = 0;
+    state.eggs = makeEggs();
+    el.towerPanel.hidden = true;
+    el.pauseOverlay.hidden = true;
+    el.resultOverlay.hidden = true;
+    el.banner.classList.remove('show');
+    el.toast.classList.remove('show');
+    el.pauseBtn.classList.remove('active');
+    el.pauseBtn.setAttribute('aria-pressed', 'false');
+    el.pauseBtn.setAttribute('aria-label', 'Pause game');
+    ui.gold = null; ui.wave = null; ui.dotsKey = null; ui.pipsKey = null; ui.waveBtnKey = null;
+    ui.progress = null; ui.panelKey = null; ui.panelAfford = null; ui.noteKey = null; ui.cardsKey = null;
+    syncHud(true);
+  }
+
+  function startRun(silent) {
+    el.introOverlay.hidden = true;
+    resetRun('playing');
+    if (!silent) {
+      showToast('Choose a dragon below, then tap a glowing rune tile beside the path.', 'info', 3800);
+    }
+    if (canvas && canvas.focus) canvas.focus({ preventScroll: true });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Waves & enemies                                                     */
+  /* ------------------------------------------------------------------ */
+  function startWave() {
+    if (state.phase !== 'playing' || state.paused || state.waveActive) return;
+    if (state.wave > L.TOTAL_WAVES) return;
+    Sfx.unlock();
+    state.schedule = L.buildWaveSchedule(state.wave);
+    state.waveTotal = state.schedule.length;
+    state.waveResolved = 0;
+    state.spawnIndex = 0;
+    state.waveElapsed = 0;
+    state.waveActive = true;
+    state.buildType = null;
+    const def = L.WAVES[state.wave - 1];
+    showBanner('Wave ' + state.wave + ' of ' + L.TOTAL_WAVES, def.name, '', 2100);
+    Sfx.waveStart();
+    syncHud(true);
+  }
+
+  function spawnEnemy(type, elite, wave) {
+    const def = L.ENEMY_TYPES[type];
+    const hpMul = L.hpMultiplier(wave) * (elite ? (L.ELITE_HP || 3.2) : 1);
+    const maxHp = Math.round(def.hp * hpMul);
+    const p = state.layout.pointAt(0, rand(-0.22, 0.22));
+    const e = {
+      id: uid++, type, elite, radius: def.radius * (elite ? 1.2 : 1),
+      hp: maxHp, maxHp, baseSpeed: def.speed, speedJitter: 0.96 + Math.random() * 0.08,
+      reward: Math.round(def.reward * (elite ? 3 : 1)),
+      slowResist: Math.min(0.85, def.slowResist + (elite ? 0.2 : 0)),
+      poisonResist: Math.min(0.85, def.poisonResist + (elite ? 0.15 : 0)),
+      dist: 0, dir: 1, x: p.x, y: p.y, angle: p.angle, age: 0, walk: Math.random() * 6,
+      slowT: 0, slowAmt: 0, poisonT: 0, poisonDps: 0, hitFlash: 0,
+      carrying: null, waiting: false, dead: false, escaped: false,
+      lane: rand(-0.34, 0.34)
+    };
+    state.enemies.push(e);
+    fxSmoke(e.x, e.y, '#7f5ad6', e.elite ? 0.3 : 0.2, elite ? 5 : 3, 0.6, 0.45);
+    if (elite) fxRing(e.x, e.y, '#ffd36c', 0.28, 0.45, 0.05);
+  }
+
+  function updateWave(dt) {
+    if (!state.waveActive) return;
+    state.waveElapsed += dt;
+    const sch = state.schedule;
+    while (state.spawnIndex < sch.length && state.waveElapsed >= sch[state.spawnIndex].t) {
+      const ev = sch[state.spawnIndex++];
+      spawnEnemy(ev.type, ev.elite, state.wave);
+    }
+  }
+
+  function updateEnemies(dt) {
+    const layout = state.layout;
+    for (const e of state.enemies) {
+      if (e.dead || e.escaped) continue;
+      e.age += dt;
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 4.5);
+      if (e.slowT > 0) {
+        e.slowT -= dt;
+        if (e.slowT <= 0) { e.slowT = 0; e.slowAmt = 0; }
+      }
+      if (e.poisonT > 0) {
+        e.poisonT -= dt;
+        damageEnemy(e, e.poisonDps * dt, 'poison');
+        if (e.dead) continue;
+      }
+
+      let sp = e.baseSpeed * e.speedJitter * (e.carrying ? (L.CARRY_SPEED || 0.8) : 1);
+      if (e.slowT > 0) sp *= (1 - e.slowAmt);
+      let moving = false;
+
+      if (e.waiting) {
+        tryPickupEgg(e);
+      } else if (e.carrying) {
+        e.dist -= sp * dt;
+        moving = true;
+        if (e.dist <= 0) {
+          e.dist = 0;
+          e.escaped = true;
+          moving = false;
+          loseEgg(e);
+        }
+      } else {
+        e.dist += sp * dt;
+        moving = true;
+        if (e.dist >= layout.total) {
+          e.dist = layout.total;
+          e.waiting = true;
+          moving = false;
+          tryPickupEgg(e);
+        }
+      }
+      if (e.dead || e.escaped) continue;
+
+      if (moving) e.walk += sp * dt * 8.6;
+
+      if (e.waiting && !e.carrying) {
+        const back = 0.12 + (e.id % 5) * 0.22;
+        const p = layout.pointAt(Math.max(0, layout.total - back), e.lane * 0.6);
+        e.x = p.x; e.y = p.y;
+        const want = Math.atan2(layout.nest.y - e.y, layout.nest.x - e.x);
+        e.angle = angleLerp(e.angle, want, 1 - Math.exp(-9 * dt));
+      } else {
+        const p = layout.pointAt(e.dist, e.lane * (e.carrying ? 0.35 : 0.85));
+        e.x = p.x; e.y = p.y; e.dir = e.carrying ? -1 : 1;
+        const want = p.angle + (e.carrying ? Math.PI : 0);
+        e.angle = angleLerp(e.angle, want, 1 - Math.exp(-16 * dt));
+      }
+    }
+  }
+
+  function tryPickupEgg(e) {
+    if (e.carrying || e.dead) return;
+    let best = null, bd = Infinity;
+    for (const g of state.eggs) {
+      if (g.state !== 'nest') continue;
+      const d = (g.x - e.x) * (g.x - e.x) + (g.y - e.y) * (g.y - e.y);
+      if (d < bd) { bd = d; best = g; }
+    }
+    if (!best) return;
+    best.state = 'carried';
+    best.carrier = e;
+    e.carrying = best;
+    e.waiting = false;
+    e.dir = -1;
+    e.angle = state.layout.posAt(state.layout.total).angle + Math.PI;
+    Sfx.eggStolen();
+    state.dangerFlash = Math.min(1, state.dangerFlash + 0.6);
+    state.shake = Math.min(0.6, state.shake + 0.22);
+    const who = e.elite ? 'An elite ' + L.ENEMY_TYPES[e.type].name.toLowerCase() : (e.type === 'mage' ? 'A mage' : e.type === 'archer' ? 'An archer' : 'A warrior');
+    showToast(who + ' seized the ' + best.pal.name + ' Egg! Slay the carrier to recover it.', 'danger', 2900);
+    fxRing(e.x, e.y - 0.2, '#ffd36c', 0.26, 0.5, 0.055);
+    fxStars(e.x, e.y - 0.3, best.pal.glow, 5, 1.1, 0.5);
+  }
+
+  function releaseEgg(e) {
+    const egg = e.carrying;
+    if (!egg) return;
+    e.carrying = null;
+    egg.carrier = null;
+    if (egg.state !== 'carried') return;
+    egg.state = 'returning';
+    egg.fromX = e.x; egg.fromY = e.y - 0.3;
+    egg.x = egg.fromX; egg.y = egg.fromY;
+    egg.rt = 0;
+    egg.rdur = 0.95 + Math.min(0.55, Math.hypot(egg.homeX - egg.fromX, egg.homeY - egg.fromY) * 0.055);
+    Sfx.eggReturn();
+    showToast('The ' + egg.pal.name + ' Egg is flying home — hold the line!', 'gold', 1800);
+    fxRing(e.x, e.y - 0.2, egg.pal.glow, 0.28, 0.42, 0.055);
+  }
+
+  function loseEgg(e) {
+    const egg = e.carrying;
+    if (!egg) return;
+    e.carrying = null;
+    egg.carrier = null;
+    egg.state = 'lost';
+    egg.x = -999; egg.y = -999;
+    state.eggsLost += 1;
+    state.dangerFlash = 1;
+    state.shake = Math.min(0.75, state.shake + 0.55);
+    Sfx.eggLost();
+    addFloat(egg.homeX, egg.homeY - 0.5, egg.pal.name + ' Egg lost!', '#ff8b97', 0.42, 1.6);
+    fxStars(egg.homeX, egg.homeY, egg.pal.mid, 10, 1.9, 0.85);
+    showToast(egg.pal.name + ' Egg was carried through the gate! ' + (state.eggs.length - state.eggsLost) + ' remaining.', 'danger', 3000);
+    if (state.eggsLost >= state.eggs.length) endRun(false);
+  }
+
+  function updateEggs(dt) {
+    const t = state.time;
+    for (const egg of state.eggs) {
+      if (egg.state !== 'returning') continue;
+      egg.rt += dt;
+      const k = clamp(egg.rt / egg.rdur, 0, 1);
+      const ease = k * k * (3 - 2 * k);
+      egg.x = lerp(egg.fromX, egg.homeX, ease);
+      egg.y = lerp(egg.fromY, egg.homeY, ease) - Math.sin(k * Math.PI) * 0.8;
+      if (Math.random() < dt * 30) {
+        state.particles.push({ type: 'star', x: egg.x + rand(-0.1, 0.1), y: egg.y + rand(-0.1, 0.1), vx: rand(-0.2, 0.2), vy: rand(0.1, 0.4), color: egg.pal.glow, size: rand(0.05, 0.11), rot: rand(0, TAU), vr: rand(-3, 3), life: 0.45, maxLife: 0.45 });
+      }
+      if (k >= 1) {
+        egg.state = 'nest';
+        egg.x = egg.homeX; egg.y = egg.homeY;
+        Sfx.eggHome();
+        addFloat(egg.homeX, egg.homeY - 0.45, egg.pal.name + ' Egg recovered', '#ffe08a', 0.32, 1.15);
+        fxRing(egg.homeX, egg.homeY, egg.pal.glow, 0.2, 0.5, 0.05);
+        fxStars(egg.homeX, egg.homeY - 0.1, egg.pal.glow, 6, 1.2, 0.6);
+      }
+    }
+  }
+
+  function damageEnemy(e, amount, kind) {
+    if (e.dead) return;
+    e.hp -= amount;
+    if (kind === 'fire') e.hitFlash = Math.max(e.hitFlash, 0.16);
+    else if (kind !== 'poison') e.hitFlash = Math.max(e.hitFlash, 0.05);
+    if (e.hp <= 0) killEnemy(e);
+  }
+
+  function killEnemy(e) {
+    if (e.dead) return;
+    e.dead = true;
+    releaseEgg(e);
+    state.kills += 1;
+    if (state.waveActive) state.waveResolved += 1;
+    const reward = e.reward;
+    state.gold += reward;
+    state.goldEarned += reward;
+    bumpGold();
+    addFloat(e.x, e.y - 0.42, '+' + reward, '#ffd36c', e.elite ? 0.42 : 0.33, 0.85);
+    const color = e.type === 'warrior' ? '#e8c27a' : e.type === 'archer' ? '#9fe3a8' : '#c5a4ff';
+    fxSmoke(e.x, e.y - 0.05, color, e.elite ? 0.32 : 0.22, e.elite ? 7 : 4, 0.8, 0.5);
+    fxStars(e.x, e.y - 0.1, e.elite ? '#ffd36c' : color, e.elite ? 9 : 4, 1.3, 0.55);
+    state.shake = Math.min(0.4, state.shake + (e.elite ? 0.16 : 0.03));
+    Sfx.kill();
+  }
+
+  function cleanupEnemies() {
+    if (!state.enemies.length) return;
+    let w = 0;
+    for (let i = 0; i < state.enemies.length; i++) {
+      const e = state.enemies[i];
+      if (!e.dead && !e.escaped) state.enemies[w++] = e;
+    }
+    if (w !== state.enemies.length) state.enemies.length = w;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Towers                                                              */
+  /* ------------------------------------------------------------------ */
+  const towerStats = (t) => TT[t.type].levels[t.level - 1];
+  const towerAt = (c, r) => state.towerByCell.get(cellKey(c, r)) || null;
+
+  function placeTower(cell, type) {
+    const def = TT[type];
+    if (!def) return false;
+    if (towerAt(cell.c, cell.r)) return false;
+    if (!state.layout.buildable.has(cellKey(cell.c, cell.r))) { deny('Dragons can only be summoned on glowing rune tiles beside the path.'); return false; }
+    if (state.gold < def.cost) { deny('Not enough gold for a ' + def.name + ' (' + def.cost + ').'); return false; }
+    state.gold -= def.cost;
+    const t = {
+      id: uid++, type, c: cell.c, r: cell.r, x: cell.c + 0.5, y: cell.r + 0.5,
+      level: 1, cooldown: 0.25, angle: -Math.PI / 2 + rand(-0.3, 0.3), aim: -Math.PI / 2,
+      recoil: 0, phase: rand(0, TAU), invested: def.cost, flash: 0, aimTarget: null
+    };
+    state.towers.push(t);
+    state.towerByCell.set(cellKey(cell.c, cell.r), t);
+    Sfx.build(type);
+    state.shake = Math.min(0.3, state.shake + 0.06);
+    fxRing(t.x, t.y, def.color, 0.28, 0.45, 0.06);
+    fxStars(t.x, t.y - 0.15, def.glow, 7, 1.3, 0.55);
+    fxSmoke(t.x, t.y, def.color, 0.22, 5, 0.8, 0.45);
+    syncHud(true);
+    return true;
+  }
+
+  function removeTower(t) {
+    const idx = state.towers.indexOf(t);
+    if (idx >= 0) state.towers.splice(idx, 1);
+    if (state.towerByCell.get(cellKey(t.c, t.r)) === t) state.towerByCell.delete(cellKey(t.c, t.r));
+    if (state.selectedTower === t) deselectTower();
+  }
+
+  function upgradeSelected() {
+    const t = state.selectedTower;
+    if (!t || state.phase !== 'playing') return;
+    const def = TT[t.type];
+    const lvl = def.levels[t.level - 1];
+    if (!lvl || t.level >= def.levels.length) return;
+    const cost = lvl.upgradeCost;
+    if (state.gold < cost) { deny('Not enough gold to upgrade (' + cost + ' needed).'); return; }
+    state.gold -= cost;
+    t.invested += cost;
+    t.level += 1;
+    Sfx.upgrade();
+    addFloat(t.x, t.y - 0.62, 'Level ' + t.level, def.glow, 0.38, 1.05);
+    fxRing(t.x, t.y, def.color, 0.34, 0.5, 0.065);
+    fxRing(t.x, t.y, '#ffe08a', 0.2, 0.6, 0.045);
+    fxStars(t.x, t.y - 0.2, def.glow, 10, 1.7, 0.65);
+    fxEmbers(t.x, t.y - 0.1, def.glow, 6, 1.4, 0.55);
+    syncHud(true);
+  }
+
+  function sellSelected() {
+    const t = state.selectedTower;
+    if (!t || state.phase !== 'playing') return;
+    const refund = Math.floor(t.invested * L.SELL_REFUND);
+    const def = TT[t.type];
+    state.gold += refund;
+    addFloat(t.x, t.y - 0.45, '+' + refund + ' gold', '#ffd36c', 0.34, 0.95);
+    fxSmoke(t.x, t.y, def.color, 0.26, 7, 0.9, 0.5);
+    fxStars(t.x, t.y - 0.1, '#ffd36c', 5, 1.0, 0.5);
+    removeTower(t);
+    Sfx.sell();
+    state.selectedTower = null;
+    el.towerPanel.hidden = true;
+    syncHud(true);
+  }
+
+  function findTarget(t, range) {
+    let best = null, bestScore = -Infinity;
+    const reach = range + 0.18;
+    for (const e of state.enemies) {
+      if (e.dead || e.escaped) continue;
+      const dx = e.x - t.x, dy = e.y - t.y;
+      if (dx * dx + dy * dy > reach * reach) continue;
+      let score;
+      if (e.carrying) score = 10000 - e.dist * 20;
+      else if (e.waiting) score = 5000;
+      else score = e.dist * 10;
+      if (e.elite) score += 3;
+      if (score > bestScore) { bestScore = score; best = e; }
+    }
+    return best;
+  }
+
+  function fireTower(t, target) {
+    const def = TT[t.type];
+    const s = towerStats(t);
+    const ang = Math.atan2(target.y - t.y - 0.05, target.x - t.x);
+    t.angle = ang;
+    t.recoil = 0.001;
+    const dist = 0.33 + t.level * 0.025;
+    const p = {
+      id: uid++, type: t.type, level: t.level,
+      x: t.x + Math.cos(ang) * dist, y: t.y + Math.sin(ang) * dist - 0.08,
+      tx: target.x, ty: target.y, targetRef: target, angle: ang, age: 0,
+      dmg: s.dmg, splash: 0, slow: 0, slowDur: 0, dps: 0, dur: 0, spread: 0, speed: 8.5
+    };
+    if (t.type === 'fire') {
+      p.speed = 8.8; p.splash = s.splash;
+      fxSmoke(p.x, p.y, '#ffb04d', 0.15, 2, 0.7, 0.3);
+      Sfx.shootFire();
+    } else if (t.type === 'ice') {
+      p.speed = 11.5; p.slow = s.slow; p.slowDur = s.slowDur;
+      p.splash = t.level >= 3 ? 0.85 : 0;
+      fxShards(p.x, p.y, '#c8f3ff', 2, 1.2, 0.3);
+      Sfx.shootIce();
+    } else {
+      p.speed = 8.2; p.dps = s.dps; p.dur = s.dur; p.spread = s.spread || 0;
+      fxBubbles(p.x, p.y, '#b6ff6a', 2, 0.5, 0.35);
+      Sfx.shootPoison();
+    }
+    state.projectiles.push(p);
+    return def;
+  }
+
+  function updateTowers(dt) {
+    for (const t of state.towers) {
+      if (t.recoil > 0) { t.recoil += dt / 0.24; if (t.recoil >= 1) t.recoil = 0; }
+      const s = towerStats(t);
+      const target = findTarget(t, s.range);
+      t.aimTarget = target;
+      if (target) {
+        const want = Math.atan2(target.y - t.y - 0.05, target.x - t.x);
+        t.angle = angleLerp(t.angle, want, 1 - Math.exp(-11 * dt));
+      }
+      t.cooldown -= dt;
+      if (t.cooldown <= 0) {
+        if (target) {
+          fireTower(t, target);
+          t.cooldown = s.cd;
+        } else {
+          t.cooldown = 0.05;
+        }
+      }
+    }
+  }
+
+  function updateTowerFx(dt) {
+    for (const t of state.towers) {
+      if (t.recoil > 0) { t.recoil += dt / 0.24; if (t.recoil >= 1) t.recoil = 0; }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Projectiles                                                         */
+  /* ------------------------------------------------------------------ */
+  function applySlow(e, slow, dur) {
+    if (e.dead) return;
+    const eff = slow * (1 - e.slowResist);
+    if (eff <= 0) return;
+    if (e.slowT <= 0 || eff >= e.slowAmt) e.slowAmt = eff;
+    e.slowT = Math.max(e.slowT, dur);
+  }
+
+  function applyPoison(e, dps, dur) {
+    if (e.dead) return;
+    const eff = dps * (1 - e.poisonResist);
+    if (e.poisonT <= 0) e.poisonDps = eff;
+    else e.poisonDps = Math.max(e.poisonDps, eff);
+    e.poisonT = Math.max(e.poisonT, dur);
+  }
+
+  function resolveProjectile(p) {
+    if (p.type === 'fire') {
+      const radius = p.splash + 0.14;
+      const ix = p.x, iy = p.y;
+      for (const e of state.enemies) {
+        if (e.dead || e.escaped) continue;
+        const dx = e.x - ix, dy = e.y - iy;
+        const rr = radius + e.radius * 0.6;
+        if (dx * dx + dy * dy <= rr * rr) damageEnemy(e, p.dmg, 'fire');
+      }
+      fxRing(ix, iy, '#ffb347', 0.2 + p.splash * 0.95, 0.34, 0.07);
+      fxSmoke(ix, iy, '#ff9a4d', 0.17 + p.splash * 0.38, 5, 0.9, 0.45);
+      fxEmbers(ix, iy, '#ffd36c', 7, 2.1, 0.4);
+      state.shake = Math.min(0.5, state.shake + 0.045);
+      Sfx.hitFire();
+    } else if (p.type === 'ice') {
+      const e = p.targetRef;
+      if (e && !e.dead) {
+        damageEnemy(e, p.dmg, 'ice');
+        applySlow(e, p.slow, p.slowDur);
+      }
+      if (p.splash > 0) {
+        const ox = e && !e.dead ? e.x : p.x, oy = e && !e.dead ? e.y : p.y;
+        for (const o of state.enemies) {
+          if (o === e || o.dead || o.escaped) continue;
+          const dx = o.x - ox, dy = o.y - oy;
+          const rr = p.splash + o.radius * 0.5;
+          if (dx * dx + dy * dy <= rr * rr) {
+            damageEnemy(o, p.dmg * 0.4, 'ice');
+            applySlow(o, p.slow * 0.6, p.slowDur * 0.7);
+            fxShards(o.x, o.y - 0.1, '#c8f3ff', 3, 1.0, 0.35);
+          }
+        }
+      }
+      fxShards(p.x, p.y, '#aeeaff', 6, 1.8, 0.45);
+      fxRing(p.x, p.y, '#7fdcff', 0.19, 0.28, 0.045);
+      Sfx.hitIce();
+    } else {
+      const e = p.targetRef;
+      if (e && !e.dead) {
+        damageEnemy(e, p.dmg, 'poison');
+        applyPoison(e, p.dps, p.dur);
+        if (p.spread > 0) {
+          const near = [];
+          for (const o of state.enemies) {
+            if (o === e || o.dead || o.escaped) continue;
+            const dx = o.x - e.x, dy = o.y - e.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < 1.7 * 1.7) near.push({ o, d2 });
+          }
+          near.sort((a, b) => a.d2 - b.d2);
+          const n = Math.min(p.spread, near.length);
+          for (let i = 0; i < n; i++) {
+            const o = near[i].o;
+            damageEnemy(o, p.dmg * 0.5, 'poison');
+            applyPoison(o, p.dps * 0.6, p.dur * 0.8);
+            fxBubbles(o.x, o.y - 0.15, '#b6ff6a', 3, 0.6, 0.5);
+          }
+        }
+      }
+      fxBubbles(p.x, p.y, '#b6ff6a', 5, 0.85, 0.55);
+      fxSmoke(p.x, p.y, '#8fdc54', 0.15, 3, 0.6, 0.4);
+      Sfx.hitPoison();
+    }
+  }
+
+  function updateProjectiles(dt) {
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const p = state.projectiles[i];
+      p.age += dt;
+      let remove = false;
+      if (p.targetRef && !p.targetRef.dead && !p.targetRef.escaped) {
+        p.tx = p.targetRef.x; p.ty = p.targetRef.y;
+      }
+      const dx = p.tx - p.x, dy = p.ty - p.y;
+      const d = Math.hypot(dx, dy);
+      const step = p.speed * dt;
+      if (d <= step + 0.05) {
+        if (p.type !== 'fire' && p.targetRef && !p.targetRef.dead && !p.targetRef.escaped) {
+          p.x = p.targetRef.x; p.y = p.targetRef.y - 0.08;
+        }
+        if (d > 1e-4) p.angle = Math.atan2(dy, dx);
+        resolveProjectile(p);
+        remove = true;
+      } else {
+        p.x += (dx / d) * step;
+        p.y += (dy / d) * step;
+        p.angle = Math.atan2(dy, dx);
+      }
+      if (p.age > 4) remove = true;
+      if (remove) state.projectiles.splice(i, 1);
+    }
+  }
+
+  function checkWaveDone() {
+    if (state.phase !== 'playing' || !state.waveActive) return;
+    if (state.spawnIndex < state.schedule.length || state.enemies.length > 0) return;
+    completeWave();
+  }
+
+  function completeWave() {
+    state.waveActive = false;
+    const cleared = state.wave;
+    state.wavesCleared = Math.max(state.wavesCleared, cleared);
+    if (cleared >= L.TOTAL_WAVES) {
+      endRun(true);
+      return;
+    }
+    const bonus = L.waveClearBonus(cleared);
+    state.gold += bonus;
+    state.goldEarned += bonus;
+    bumpGold();
+    addFloat(state.layout.nest.x - 0.1, state.layout.nest.y - 1.35, 'Wave clear +' + bonus, '#ffe08a', 0.36, 1.35);
+    showBanner('Wave ' + cleared + ' survived', 'The lair holds', 'victory', 1800);
+    Sfx.waveClear();
+    state.wave = cleared + 1;
+    syncHud(true);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Effects: particles & floating texts                                 */
+  /* ------------------------------------------------------------------ */
+  function pushParticle(p) {
+    state.particles.push(p);
+    if (state.particles.length > MAX_PARTICLES) state.particles.splice(0, state.particles.length - MAX_PARTICLES);
+  }
+
+  function fxRing(x, y, color, size, life, width) {
+    const l = life || 0.4;
+    pushParticle({ type: 'ring', x, y, vx: 0, vy: 0, color, size: size || 0.25, life: l, maxLife: l, width: width || 0.05, expand: 1.5 + (size || 0.25) * 1.4 });
+  }
+
+  function fxSmoke(x, y, color, size, count, speed, life) {
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, TAU), s = rand(0.25, 1) * (speed || 0.8);
+      const l = (life || 0.5) * rand(0.7, 1.15);
+      pushParticle({ type: 'smoke', x: x + rand(-0.05, 0.05), y: y + rand(-0.05, 0.05), vx: Math.cos(a) * s * 0.5, vy: Math.sin(a) * s * 0.5 - 0.22, color, size: (size || 0.2) * rand(0.75, 1.25), life: l, maxLife: l, drag: 2.2, grow: (size || 0.2) * 0.8 });
+    }
+  }
+
+  function fxEmbers(x, y, color, count, speed, life) {
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, TAU), s = rand(0.35, 1) * (speed || 1.5);
+      const l = (life || 0.45) * rand(0.6, 1.1);
+      pushParticle({ type: 'ember', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 0.25, color, size: rand(0.022, 0.04), life: l, maxLife: l, drag: 1.8, gravity: 0.9 });
+    }
+  }
+
+  function fxShards(x, y, color, count, speed, life) {
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, TAU), s = rand(0.35, 1) * (speed || 1.6);
+      const l = (life || 0.45) * rand(0.6, 1.1);
+      pushParticle({ type: 'shard', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 0.2, color, size: rand(0.035, 0.065), rot: rand(0, TAU), vr: rand(-9, 9), life: l, maxLife: l, drag: 1.7, gravity: 2.2 });
+    }
+  }
+
+  function fxStars(x, y, color, count, speed, life) {
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, TAU), s = rand(0.3, 1) * (speed || 1.2);
+      const l = (life || 0.55) * rand(0.65, 1.1);
+      pushParticle({ type: 'star', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 0.25, color, size: rand(0.05, 0.1), rot: rand(0, TAU), vr: rand(-5, 5), life: l, maxLife: l, drag: 2.0, gravity: 0.5 });
+    }
+  }
+
+  function fxBubbles(x, y, color, count, speed, life) {
+    for (let i = 0; i < count; i++) {
+      const a = rand(0, TAU), s = rand(0.2, 1) * (speed || 0.7);
+      const l = (life || 0.55) * rand(0.65, 1.1);
+      pushParticle({ type: 'bubble', x: x + rand(-0.08, 0.08), y: y + rand(-0.08, 0.08), vx: Math.cos(a) * s * 0.6, vy: Math.sin(a) * s * 0.5 - 0.35, color, size: rand(0.028, 0.06), life: l, maxLife: l, drag: 1.0, gravity: -0.5, width: 0.024 });
+    }
+  }
+
+  function fxConfetti(x, y, count) {
+    const colors = ['#ffd36c', '#ff7a55', '#7fe4ff', '#b78bff', '#8ff0a8', '#fff0c2'];
+    for (let i = 0; i < count; i++) {
+      const a = -Math.PI / 2 + rand(-1.15, 1.15), s = rand(0.8, 2.4);
+      const l = rand(0.9, 1.6);
+      pushParticle({ type: 'confetti', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, color: colors[i % colors.length], size: rand(0.03, 0.055), rot: rand(0, TAU), vr: rand(-8, 8), life: l, maxLife: l, drag: 1.0, gravity: 2.4 });
+    }
+  }
+
+  function updateParticles(dt) {
+    const list = state.particles;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const p = list[i];
+      p.life -= dt;
+      if (p.life <= 0) { list[i] = list[list.length - 1]; list.pop(); continue; }
+      p.x += (p.vx || 0) * dt;
+      p.y += (p.vy || 0) * dt;
+      if (p.gravity) p.vy += p.gravity * dt;
+      if (p.drag) { const f = Math.exp(-p.drag * dt); p.vx *= f; if (p.type === 'ember') p.vy *= f; }
+      if (p.vr) p.rot = (p.rot || 0) + p.vr * dt;
+      if (p.grow) p.size += p.grow * dt;
+      if (p.expand) p.size += p.expand * dt;
+    }
+  }
+
+  function addFloat(x, y, text, color, size, life) {
+    const l = life || 0.9;
+    state.floats.push({ x, y, text, color, size: size || 0.34, life: l, maxLife: l, vy: -0.55 });
+    if (state.floats.length > 48) state.floats.shift();
+  }
+
+  function updateFloats(dt) {
+    const list = state.floats;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const f = list[i];
+      f.life -= dt;
+      if (f.life <= 0) { list.splice(i, 1); continue; }
+      f.y += f.vy * dt;
+      f.vy *= Math.exp(-1.5 * dt);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Simulation                                                          */
+  /* ------------------------------------------------------------------ */
+  function simulate(dt, live) {
+    state.time += dt;
+    updateEggs(dt);
+    updateParticles(dt);
+    updateFloats(dt);
+    if (!live) { updateTowerFx(dt); return; }
+    updateWave(dt);
+    updateEnemies(dt);
+    cleanupEnemies();
+    if (state.phase !== 'playing') return;
+    updateTowers(dt);
+    updateProjectiles(dt);
+    cleanupEnemies();
+    checkWaveDone();
+    state.shake = Math.max(0, state.shake - dt * 1.9);
+    state.dangerFlash = Math.max(0, state.dangerFlash - dt * 1.15);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* End states                                                          */
+  /* ------------------------------------------------------------------ */
+  const EMBLEM_WIN = '<svg viewBox="0 0 96 96" aria-hidden="true"><defs><linearGradient id="emWinBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a2b52"/><stop offset="1" stop-color="#1c1028"/></linearGradient><linearGradient id="emWinEgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0c2"/><stop offset=".45" stop-color="#ffc15a"/><stop offset="1" stop-color="#c75c1f"/></linearGradient></defs><path d="M48 6 84 19v27c0 21-15 35-36 44C27 81 12 67 12 46V19z" fill="url(#emWinBg)" stroke="#ffd77a" stroke-width="3"/><path d="M29 40l6-20 13 10 13-10 6 20-8 5H37z" fill="#ffd25e" stroke="#5a2c0a" stroke-width="2.6" stroke-linejoin="round"/><path d="M48 39c11 0 19 10 19 22 0 12-9 20-19 20s-19-8-19-20c0-12 8-22 19-22z" fill="url(#emWinEgg)" stroke="#3a1320" stroke-width="2.6"/><path d="M39 55c2.6-1.8 5.2-1.8 8 0M57 55c-2.6-1.8-5.2-1.8-8 0" fill="none" stroke="#3a1320" stroke-width="2.4" stroke-linecap="round"/><path d="M42 68c4 3 8 3 12 0" fill="none" stroke="#3a1320" stroke-width="2.2" stroke-linecap="round"/><circle cx="30" cy="24" r="2.6" fill="#fff2c9" opacity=".7"/><circle cx="67" cy="28" r="1.8" fill="#fff2c9" opacity=".55"/></svg>';
+  const EMBLEM_LOSE = '<svg viewBox="0 0 96 96" aria-hidden="true"><defs><linearGradient id="emLoseEgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a4258"/><stop offset=".5" stop-color="#4a2238"/><stop offset="1" stop-color="#22101f"/></linearGradient></defs><path d="M48 12c18 0 30 19 30 37 0 19-13 31-30 31S18 68 18 49c0-18 12-37 30-37z" fill="url(#emLoseEgg)" stroke="#1c0d18" stroke-width="3"/><path d="M49 13l-7 19 11 8-9 14 10 9-5 18" fill="none" stroke="#150912" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M35 34l-8-6M62 48l10-5M38 66l-8 7" fill="none" stroke="#150912" stroke-width="2.4" stroke-linecap="round"/><path d="M22 78 74 24" stroke="#ff5b68" stroke-width="4.5" stroke-linecap="round" opacity=".85"/><circle cx="34" cy="24" r="2.4" fill="#ffc9d2" opacity=".5"/></svg>';
+
+  function endRun(won) {
+    if (state.phase !== 'playing') return;
+    state.phase = won ? 'won' : 'lost';
+    state.waveActive = false;
+    state.paused = false;
+    state.buildType = null;
+    deselectTower();
+    state.projectiles.length = 0;
+    clearTimeout(state.overTimer);
+    if (won) {
+      Sfx.victory();
+      showBanner('Victory', 'The lair holds', 'victory', 1600);
+      const nest = state.layout.nest;
+      fxConfetti(nest.x, nest.y - 0.4, 36);
+      fxStars(nest.x, nest.y - 0.3, '#ffe08a', 14, 2.4, 1.0);
+    } else {
+      Sfx.defeat();
+      showBanner('Defeat', 'The eggs are gone', 'danger', 1600);
+    }
+    state.overTimer = setTimeout(showResult, won ? 1300 : 1050);
+    syncHud(true);
+  }
+
+  function showResult() {
+    const won = state.phase === 'won';
+    el.resultCard.classList.toggle('defeat', !won);
+    el.resultEmblem.innerHTML = won ? EMBLEM_WIN : EMBLEM_LOSE;
+    el.resultKicker.textContent = won ? 'Victory' : 'Defeat';
+    el.resultTitle.textContent = won ? 'The Lair Holds!' : 'The Nest Is Empty';
+    el.resultSub.textContent = won
+      ? 'All ten waves lie broken at your gate. The three eggs of the dungeon are safe, and the invaders will remember the name of your dragons.'
+      : 'The last egg has been carried into the dark. Raise new guardians, rethink your runes, and take the lair back.';
+    el.resultWaves.textContent = (won ? L.TOTAL_WAVES : state.wavesCleared) + ' / ' + L.TOTAL_WAVES;
+    el.resultKills.textContent = String(state.kills);
+    el.resultGold.textContent = String(Math.round(state.goldEarned));
+    el.resultEggs.textContent = (state.eggs.length - state.eggsLost) + ' / ' + state.eggs.length;
+    el.resultOverlay.hidden = false;
+    if (el.resultBtn && el.resultBtn.focus) el.resultBtn.focus({ preventScroll: true });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Rendering                                                           */
+  /* ------------------------------------------------------------------ */
+  function render() {
+    const c = ctx;
+    const W = state.cssW, H = state.cssH, dpr = state.dpr, time = state.time;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H);
+
+    const bg = c.createRadialGradient(W * 0.5, H * 0.44, Math.min(W, H) * 0.08, W * 0.5, H * 0.5, Math.max(W, H) * 0.76);
+    bg.addColorStop(0, '#171128');
+    bg.addColorStop(0.55, '#0b0815');
+    bg.addColorStop(1, '#04030a');
+    c.fillStyle = bg;
+    c.fillRect(0, 0, W, H);
+
+    const layout = state.layout;
+    if (!layout || !state.board) return;
+
+    let shx = 0, shy = 0;
+    if (state.shake > 0.005) {
+      const amp = state.shake * Math.min(13, state.tile * 0.22);
+      shx = (Math.random() - 0.5) * 2 * amp;
+      shy = (Math.random() - 0.5) * 2 * amp;
+    }
+
+    c.save();
+    c.translate(state.ox + shx, state.oy + shy);
+    c.scale(state.tile, state.tile);
+
+    // static dungeon board
+    c.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in c) c.imageSmoothingQuality = 'high';
+    c.drawImage(state.board.canvas, 0, 0, layout.cols, layout.rows);
+
+    // animated torch flames
+    const torches = state.board.torches;
+    for (let i = 0; i < torches.length; i++) {
+      const tc = torches[i];
+      Units.drawFlame(c, tc.x, tc.y + 0.02, tc.size * 0.62, time, tc.phase);
+    }
+
+    // build tiles + ghost preview
+    if (state.buildType && state.phase === 'playing') {
+      const def = TT[state.buildType];
+      const canAfford = state.gold >= def.cost;
+      for (const cell of layout.buildableList) {
+        if (state.towerByCell.has(cellKey(cell.c, cell.r))) continue;
+        const hovered = !!state.hoverCell && state.hoverCell.c === cell.c && state.hoverCell.r === cell.r;
+        Units.drawBuildTile(c, cell, def.color, time, hovered, canAfford);
+      }
+      const hc = state.hoverCell;
+      if (hc && layout.buildable.has(cellKey(hc.c, hc.r)) && !towerAt(hc.c, hc.r)) {
+        const gx = hc.c + 0.5, gy = hc.r + 0.5;
+        const first = def.levels[0];
+        Units.drawRangeRing(c, gx, gy, first.range, def.color, time, canAfford ? 0.85 : 0.35);
+        Units.drawTower(c, { type: state.buildType, x: gx, y: gy, level: 1, time, phase: 0, ghost: true, alpha: canAfford ? 0.74 : 0.4, angle: -Math.PI / 2 });
+      }
+    }
+
+    // selected / hovered tower range
+    if (state.selectedTower && state.phase === 'playing' && state.towers.indexOf(state.selectedTower) >= 0) {
+      const t = state.selectedTower;
+      Units.drawRangeRing(c, t.x, t.y, towerStats(t).range, TT[t.type].color, time, 0.95);
+    } else if (state.hoverCell && state.phase === 'playing' && !state.buildType) {
+      const ht = towerAt(state.hoverCell.c, state.hoverCell.r);
+      if (ht) Units.drawRangeRing(c, ht.x, ht.y, towerStats(ht).range, TT[ht.type].color, time, 0.45);
+    }
+
+    // eggs resting in the nest (or their remains)
+    for (const egg of state.eggs) {
+      if (egg.state === 'nest') {
+        Units.drawEgg(c, egg.x, egg.y, 0.56, egg.pal, time, { bob: Math.sin(time * 1.9 + egg.id * 2.1) * 0.022, phase: egg.id * 2.1, glow: 1 });
+      } else if (egg.state === 'lost') {
+        Units.drawBrokenEgg(c, egg.homeX, egg.homeY, 0.56, egg.pal);
+      }
+    }
+
+    // towers
+    for (const t of state.towers) {
+      Units.drawTower(c, { type: t.type, x: t.x, y: t.y, level: t.level, time, phase: t.phase, angle: t.angle, recoil: t.recoil });
+    }
+
+    // invaders, back to front
+    const enemies = state.enemies.length > 1 ? state.enemies.slice().sort((a, b) => a.y - b.y) : state.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      Units.drawEnemy(c, {
+        type: e.type, x: e.x, y: e.y, angle: e.angle, radius: e.radius, elite: e.elite, age: e.age,
+        walk: e.walk, time, waiting: e.waiting, slow: e.slowT > 0, poison: e.poisonT > 0,
+        hitFlash: e.hitFlash, carryPalette: e.carrying ? e.carrying.pal : null
+      });
+      if (e.hp < e.maxHp - 0.5 || e.carrying || e.elite || e.waiting) {
+        const S = (e.radius / 0.26) * (e.elite ? 1.13 : 1) * Math.min(1, 0.45 + e.age * 3.2);
+        const barY = e.y - (e.carrying ? 0.72 : 0.48) * S;
+        Units.drawHealthBar(c, e.x, barY, e.hp / e.maxHp, 0.46 * S, { elite: e.elite, carried: !!e.carrying });
+      }
+    }
+
+    // eggs flying back home
+    for (const egg of state.eggs) {
+      if (egg.state !== 'returning') continue;
+      Units.drawEgg(c, egg.x, egg.y, 0.5, egg.pal, time, { glow: 1.1, ring: true, outline: true, rot: Math.sin(egg.rt * 7 + egg.id) * 0.16, shadow: false });
+    }
+
+    // projectiles
+    for (let i = 0; i < state.projectiles.length; i++) Units.drawProjectile(c, state.projectiles[i], time);
+
+    // particles
+    for (let i = 0; i < state.particles.length; i++) Units.drawParticle(c, state.particles[i]);
+
+    // floating combat text
+    if (state.floats.length) {
+      c.save();
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.lineJoin = 'round';
+      for (let i = 0; i < state.floats.length; i++) {
+        const f = state.floats[i];
+        const a = clamp(f.life / (f.maxLife * 0.42), 0, 1);
+        c.globalAlpha = a;
+        c.font = '800 ' + f.size + 'px "Nunito Sans", system-ui, sans-serif';
+        c.lineWidth = f.size * 0.26;
+        c.strokeStyle = 'rgba(8,5,14,0.92)';
+        c.strokeText(f.text, f.x, f.y);
+        c.fillStyle = f.color;
+        c.fillText(f.text, f.x, f.y);
+      }
+      c.restore();
+    }
+
+    c.restore();
+
+    // red danger vignette
+    if (state.dangerFlash > 0.01) {
+      const a = Math.min(0.5, state.dangerFlash * 0.46);
+      const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);
+      g.addColorStop(0, 'rgba(255,40,60,0)');
+      g.addColorStop(0.66, 'rgba(255,40,60,' + (a * 0.4) + ')');
+      g.addColorStop(1, 'rgba(255,28,52,' + a + ')');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* UI messages                                                         */
+  /* ------------------------------------------------------------------ */
+  const COIN_HTML = '<svg class="coin-inline" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#ffc64f" stroke="#8b4511" stroke-width="1.4"/><circle cx="10" cy="10" r="5.2" fill="#f39a2c"/></svg>';
+
+  function showToast(message, kind, duration) {
+    clearTimeout(toastTimer);
+    el.toast.textContent = message;
+    el.toast.className = 'show' + (kind ? ' ' + kind : '');
+    toastTimer = setTimeout(() => { el.toast.classList.remove('show'); }, duration || 2000);
+  }
+
+  function showBanner(kicker, title, variant, duration) {
+    clearTimeout(bannerTimer);
+    el.bannerKicker.textContent = kicker;
+    el.bannerTitle.textContent = title;
+    el.banner.className = 'show' + (variant ? ' ' + variant : '');
+    bannerTimer = setTimeout(() => { el.banner.classList.remove('show'); }, duration || 1900);
+  }
+
+  function deny(msg) {
+    Sfx.error();
+    showToast(msg, 'danger', 1800);
+  }
+
+  function bumpGold() {
+    el.statGold.classList.remove('bump');
+    void el.statGold.offsetWidth;
+    el.statGold.classList.add('bump');
+    clearTimeout(goldBumpTimer);
+    goldBumpTimer = setTimeout(() => el.statGold.classList.remove('bump'), 400);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* HUD sync                                                            */
+  /* ------------------------------------------------------------------ */
+  function buildWaveDots() {
+    el.waveDots.innerHTML = '';
+    for (let i = 0; i < L.TOTAL_WAVES; i++) el.waveDots.appendChild(document.createElement('i'));
+  }
+
+  function buildCards() {
+    for (const card of el.towerCards) {
+      const cv = card.querySelector('.portrait-canvas');
+      if (cv) Units.drawTowerPortrait(cv, card.dataset.tower, 2);
+    }
+  }
+
+  function towerStatLines(t) {
+    const s = towerStats(t);
+    if (t.type === 'fire') return [['Damage', String(s.dmg)], ['Rate', (1 / s.cd).toFixed(2) + '/s'], ['Range', s.range.toFixed(2)]];
+    if (t.type === 'ice') return [['Damage', String(s.dmg)], ['Slow', Math.round(s.slow * 100) + '%'], ['Range', s.range.toFixed(2)]];
+    return [['Damage', String(s.dmg)], ['Venom', s.dps + '/s · ' + s.dur + 's'], ['Range', s.range.toFixed(2)]];
+  }
+
+  function towerDesc(t) {
+    const s = towerStats(t);
+    if (t.type === 'fire') return s.trait + ' · splash ' + s.splash.toFixed(2) + ' tiles';
+    if (t.type === 'ice') return s.trait + ' · ' + (1 / s.cd).toFixed(2) + ' shards/s' + (t.level >= 3 ? ' · area chill' : '');
+    return s.trait + ' · ' + (1 / s.cd).toFixed(2) + ' spits/s' + (t.level >= 3 ? ' · spreads to nearby foes' : '');
+  }
+
+  function deselectTower() {
+    state.selectedTower = null;
+    ui.panelKey = null;
+    ui.panelAfford = null;
+    if (el.towerPanel) el.towerPanel.hidden = true;
+  }
+
+  function selectTower(t) {
+    if (state.buildType) state.buildType = null;
+    state.selectedTower = t;
+    ui.panelKey = null;
+    ui.panelAfford = null;
+    Sfx.select();
+    syncHud(true);
+  }
+
+  function refreshTowerPanel() {
+    const t = state.selectedTower;
+    const show = !!(t && state.phase === 'playing' && state.towers.indexOf(t) >= 0);
+    if (el.towerPanel.hidden === show) el.towerPanel.hidden = !show;
+    if (!show) return;
+    const def = TT[t.type];
+    const key = t.id + ':' + t.level;
+    if (ui.panelKey !== key) {
+      ui.panelKey = key;
+      ui.panelAfford = null;
+      el.towerPanel.style.setProperty('--pc', def.color);
+      el.tpName.textContent = def.name;
+      el.tpLevel.textContent = 'Lv. ' + t.level;
+      el.tpDesc.textContent = towerDesc(t);
+      const lines = towerStatLines(t);
+      for (let i = 0; i < 3; i++) {
+        el.tpLabels[i].textContent = lines[i][0];
+        el.tpValues[i].textContent = lines[i][1];
+      }
+      Units.drawTowerPortrait(el.tpPortrait, t.type, t.level);
+    }
+    const maxed = t.level >= def.levels.length;
+    const cost = maxed ? 0 : def.levels[t.level - 1].upgradeCost;
+    const affordKey = (maxed ? 'max' : cost) + ':' + (state.gold >= cost);
+    if (ui.panelAfford !== affordKey) {
+      ui.panelAfford = affordKey;
+      el.tpUpgrade.disabled = maxed || state.gold < cost;
+      el.tpUpgradeLabel.textContent = maxed ? 'Fully Grown' : 'Upgrade';
+      el.tpUpgradeCost.innerHTML = maxed ? 'Max' : COIN_HTML + cost;
+      el.tpUpgrade.title = maxed ? 'This dragon has reached its final form' : 'Upgrade to Level ' + (t.level + 1) + ' (' + cost + ' gold) — hotkey U';
+      el.tpUpgrade.setAttribute('aria-label', maxed ? 'Fully grown' : 'Upgrade to level ' + (t.level + 1) + ' for ' + cost + ' gold');
+      const refund = Math.floor(t.invested * L.SELL_REFUND);
+      el.tpSellValue.textContent = '+' + refund;
+      el.tpSell.title = 'Sell for ' + refund + ' gold — hotkey X';
+      el.tpSell.setAttribute('aria-label', 'Sell for ' + refund + ' gold');
+    }
+  }
+
+  function syncHud(force) {
+    if (!el.goldValue) return;
+
+    const gold = Math.floor(state.gold);
+    if (gold !== ui.gold) {
+      ui.gold = gold;
+      el.goldValue.textContent = String(gold);
+      el.statGold.title = 'Gold: ' + gold + ' — earned by defeating invaders';
+    }
+
+    const waveShown = clamp(state.wave, 1, L.TOTAL_WAVES);
+    if (waveShown !== ui.wave) {
+      ui.wave = waveShown;
+      el.waveValue.textContent = String(waveShown);
+    }
+
+    const dotsKey = state.phase + ':' + state.wave;
+    if (dotsKey !== ui.dotsKey) {
+      ui.dotsKey = dotsKey;
+      const dots = el.waveDots.children;
+      for (let i = 0; i < dots.length; i++) {
+        const done = state.phase === 'won' || i < state.wave - 1;
+        const current = !done && i === state.wave - 1 && state.phase !== 'won';
+        dots[i].className = done ? 'done' : current ? 'current' : '';
+      }
+    }
+
+    const pipsKey = state.eggs.map((g) => g.state).join(',') + ':' + state.eggsLost;
+    if (pipsKey !== ui.pipsKey) {
+      ui.pipsKey = pipsKey;
+      const colors = ['ruby', 'amethyst', 'emerald'];
+      for (let i = 0; i < el.eggPips.length; i++) {
+        const st = state.eggs[i] ? state.eggs[i].state : 'nest';
+        const extra = st === 'carried' ? ' carried' : st === 'returning' ? ' returning' : st === 'lost' ? ' lost' : '';
+        el.eggPips[i].className = 'egg-pip ' + colors[i] + extra;
+      }
+      el.eggsValue.textContent = String(state.eggs.length - state.eggsLost);
+    }
+
+    const alive = state.enemies.length;
+    const pending = Math.max(0, state.waveTotal - state.spawnIndex);
+    const remaining = alive + pending;
+    const def = L.WAVES[clamp(state.wave, 1, L.TOTAL_WAVES) - 1];
+    let count = 0;
+    for (const g of def.groups) count += g.count;
+    let title, sub, disabled, inProgress;
+    if (state.phase === 'menu') {
+      title = 'Start Wave 1'; sub = 'The invaders are gathering…'; disabled = true; inProgress = true;
+    } else if (state.phase === 'won') {
+      title = 'Victory'; sub = 'All ten waves survived'; disabled = true; inProgress = true;
+    } else if (state.phase === 'lost') {
+      title = 'Defeat'; sub = 'The eggs are gone'; disabled = true; inProgress = true;
+    } else if (state.waveActive) {
+      title = 'Wave ' + state.wave + ' · ' + def.name;
+      sub = remaining + (remaining === 1 ? ' invader' : ' invaders') + ' remaining';
+      disabled = true; inProgress = true;
+    } else {
+      title = 'Start Wave ' + state.wave;
+      sub = count + ' invaders · ' + def.name;
+      disabled = false; inProgress = false;
+    }
+    const btnKey = [title, sub, disabled, inProgress].join('|');
+    if (btnKey !== ui.waveBtnKey) {
+      ui.waveBtnKey = btnKey;
+      el.waveBtnTitle.textContent = title;
+      el.waveBtnSub.textContent = sub;
+      el.waveBtn.disabled = disabled;
+      el.waveBtn.classList.toggle('in-progress', inProgress);
+      el.waveBtn.setAttribute('aria-label', title + ' — ' + sub);
+    }
+
+    let pct = 0;
+    if (state.phase === 'won') pct = 100;
+    else if (state.waveActive && state.waveTotal > 0) pct = clamp(state.waveResolved / state.waveTotal, 0, 1) * 100;
+    const pctInt = Math.round(pct);
+    if (pctInt !== ui.progress) {
+      ui.progress = pctInt;
+      el.waveProgress.style.width = pctInt + '%';
+    }
+
+    let cardsKey = state.phase + '|' + (state.buildType || '-');
+    for (const card of el.towerCards) {
+      const type = card.dataset.tower;
+      const afford = state.gold >= TT[type].cost;
+      cardsKey += '|' + type + (afford ? 'a' : 'u') + (state.buildType === type ? 's' : 'n');
+    }
+    if (cardsKey !== ui.cardsKey) {
+      ui.cardsKey = cardsKey;
+      for (const card of el.towerCards) {
+        const type = card.dataset.tower;
+        const afford = state.gold >= TT[type].cost;
+        const sel = state.buildType === type;
+        card.classList.toggle('unaffordable', state.phase === 'playing' && !afford);
+        card.classList.toggle('selected', sel);
+        card.setAttribute('aria-pressed', sel ? 'true' : 'false');
+      }
+    }
+
+    const sp = state.speed + '×';
+    if (el.speedLabel.textContent !== sp) {
+      el.speedLabel.textContent = sp;
+      el.speedBtn.setAttribute('aria-label', 'Game speed ' + sp + ', tap to change');
+      el.speedBtn.title = 'Game speed ' + sp + ' (F)';
+    }
+
+    let note;
+    if (state.buildType) {
+      const bd = TT[state.buildType];
+      note = 'Tap a glowing <b>' + bd.short.toLowerCase() + ' rune tile</b> beside the path to summon a dragon. <b>' + bd.cost + ' gold</b> each.';
+    } else if (state.selectedTower) {
+      note = state.selectedTower.level >= TT[state.selectedTower.type].levels.length
+        ? 'This dragon has reached <b>maximum power</b>. Sell it to recover 70% of your gold.'
+        : 'Tap <b>Upgrade</b> to strengthen this dragon, or <b>Sell</b> to recover 70% of its gold.';
+    } else if (state.phase === 'playing' && !state.waveActive) {
+      note = 'Place your dragons, then press <b>Start Wave ' + state.wave + '</b> when ready.';
+    } else {
+      note = 'Pick a dragon, then tap a <b>rune tile</b> beside the path to summon it.';
+    }
+    if (note !== ui.noteKey) {
+      ui.noteKey = note;
+      el.dockNote.innerHTML = note;
+    }
+
+    refreshTowerPanel();
+
+    let cursor = 'default';
+    if (state.phase === 'playing' && !state.paused) {
+      if (state.buildType) {
+        const hc = state.hoverCell;
+        cursor = hc && state.layout.buildable.has(cellKey(hc.c, hc.r)) && !towerAt(hc.c, hc.r) ? 'copy' : 'crosshair';
+      } else if (state.hoverCell && towerAt(state.hoverCell.c, state.hoverCell.r)) {
+        cursor = 'pointer';
+      }
+    }
+    if (cursor !== ui.cursor) {
+      ui.cursor = cursor;
+      canvas.style.cursor = cursor;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Input                                                               */
+  /* ------------------------------------------------------------------ */
+  function worldFromEvent(clientX, clientY) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (clientX - r.left - state.ox) / state.tile, y: (clientY - r.top - state.oy) / state.tile };
+  }
+
+  function cellFromWorld(w) {
+    const c = Math.floor(w.x), r = Math.floor(w.y);
+    const layout = state.layout;
+    if (!layout || c < 0 || r < 0 || c >= layout.cols || r >= layout.rows) return null;
+    return { c, r };
+  }
+
+  function updateHover(clientX, clientY) {
+    if (state.phase !== 'playing') {
+      if (state.hoverCell) state.hoverCell = null;
+      return;
+    }
+    const cell = cellFromWorld(worldFromEvent(clientX, clientY));
+    const prev = state.hoverCell;
+    if (!cell) {
+      if (prev) state.hoverCell = null;
+      return;
+    }
+    if (!prev || prev.c !== cell.c || prev.r !== cell.r) state.hoverCell = cell;
+  }
+
+  function handleTap(clientX, clientY) {
+    if (state.phase !== 'playing' || state.paused) return;
+    Sfx.unlock();
+    const cell = cellFromWorld(worldFromEvent(clientX, clientY));
+    if (!cell) {
+      if (!state.buildType && state.selectedTower) { deselectTower(); Sfx.click(); syncHud(true); }
+      return;
+    }
+    const tower = towerAt(cell.c, cell.r);
+    if (state.buildType) {
+      if (tower) { state.buildType = null; selectTower(tower); return; }
+      const type = state.buildType;
+      const def = TT[type];
+      const ok = placeTower(cell, type);
+      if (ok && state.gold < def.cost) state.buildType = null;
+      syncHud(true);
+      return;
+    }
+    if (tower) { selectTower(tower); return; }
+    if (state.selectedTower) { deselectTower(); Sfx.click(); syncHud(true); }
+  }
+
+  function toggleBuild(type) {
+    if (state.phase !== 'playing' || state.paused) return;
+    const def = TT[type];
+    if (!def) return;
+    if (state.buildType === type) {
+      state.buildType = null;
+      Sfx.click();
+    } else {
+      state.buildType = type;
+      deselectTower();
+      if (state.gold < def.cost) {
+        showToast(def.name + ' costs ' + def.cost + ' gold — you need ' + (def.cost - Math.floor(state.gold)) + ' more.', 'danger', 2000);
+        Sfx.error();
+      } else {
+        Sfx.select();
+      }
+    }
+    syncHud(true);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Pause & sound                                                       */
+  /* ------------------------------------------------------------------ */
+  function setPaused(v) {
+    if (state.phase !== 'playing') v = false;
+    state.paused = !!v;
+    el.pauseOverlay.hidden = !state.paused;
+    el.pauseBtn.classList.toggle('active', state.paused);
+    el.pauseBtn.setAttribute('aria-pressed', state.paused ? 'true' : 'false');
+    el.pauseBtn.setAttribute('aria-label', state.paused ? 'Resume game' : 'Pause game');
+    el.pauseBtn.title = state.paused ? 'Resume (P)' : 'Pause (P)';
+    if (state.paused) {
+      state.hoverCell = null;
+      if (el.resumeBtn && el.resumeBtn.focus) el.resumeBtn.focus({ preventScroll: true });
+    }
+    syncHud(true);
+  }
+
+  function togglePause() {
+    if (state.phase !== 'playing') return;
+    Sfx.unlock();
+    Sfx.click();
+    setPaused(!state.paused);
+  }
+
+  function updateSoundButton() {
+    const muted = Sfx.isMuted();
+    el.soundBtn.classList.toggle('muted', muted);
+    el.soundBtn.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+    el.soundBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    el.soundBtn.title = muted ? 'Sound off (M)' : 'Sound on (M)';
+  }
+
+  function bindEvents() {
+    canvas.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      ev.preventDefault();
+      handleTap(ev.clientX, ev.clientY);
+    });
+    canvas.addEventListener('pointermove', (ev) => {
+      if (ev.pointerType === 'mouse') updateHover(ev.clientX, ev.clientY);
+    });
+    canvas.addEventListener('pointerleave', () => { state.hoverCell = null; });
+    canvas.addEventListener('pointercancel', () => { state.hoverCell = null; });
+    canvas.addEventListener('contextmenu', (ev) => {
+      ev.preventDefault();
+      if (state.phase !== 'playing') return;
+      if (state.buildType) { state.buildType = null; Sfx.click(); }
+      else if (state.selectedTower) { deselectTower(); Sfx.click(); }
+      syncHud(true);
+    });
+
+    for (const card of el.towerCards) {
+      card.addEventListener('click', () => {
+        Sfx.unlock();
+        toggleBuild(card.dataset.tower);
+      });
+    }
+
+    el.startBtn.addEventListener('click', () => {
+      Sfx.unlock();
+      Sfx.click();
+      startRun(false);
+    });
+    el.waveBtn.addEventListener('click', () => {
+      if (state.phase !== 'playing' || state.paused || state.waveActive) return;
+      Sfx.unlock();
+      startWave();
+    });
+    el.speedBtn.addEventListener('click', () => {
+      Sfx.unlock();
+      const i = SPEEDS.indexOf(state.speed);
+      state.speed = SPEEDS[(i + 1) % SPEEDS.length];
+      Sfx.click();
+      syncHud(true);
+    });
+    el.pauseBtn.addEventListener('click', togglePause);
+    el.soundBtn.addEventListener('click', () => {
+      Sfx.unlock();
+      const next = !Sfx.isMuted();
+      Sfx.setMuted(next);
+      updateSoundButton();
+      if (!next) Sfx.click();
+    });
+
+    el.tpClose.addEventListener('click', () => {
+      deselectTower();
+      Sfx.click();
+      syncHud(true);
+    });
+    el.tpUpgrade.addEventListener('click', () => {
+      Sfx.unlock();
+      upgradeSelected();
+    });
+    el.tpSell.addEventListener('click', () => {
+      Sfx.unlock();
+      sellSelected();
+    });
+
+    el.resumeBtn.addEventListener('click', () => { setPaused(false); Sfx.click(); });
+    el.restartBtn.addEventListener('click', () => {
+      Sfx.unlock();
+      Sfx.click();
+      startRun(false);
+    });
+    el.resultBtn.addEventListener('click', () => {
+      Sfx.unlock();
+      Sfx.click();
+      startRun(false);
+    });
+
+    window.addEventListener('keydown', (ev) => {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const key = ev.key;
+      if (state.phase === 'menu') {
+        if (key === 'Enter' || key === ' ') { ev.preventDefault(); el.startBtn.click(); }
+        return;
+      }
+      if (state.phase === 'won' || state.phase === 'lost') {
+        if ((key === 'Enter' || key === ' ') && !el.resultOverlay.hidden) { ev.preventDefault(); el.resultBtn.click(); }
+        return;
+      }
+      if (state.phase !== 'playing') return;
+      const k = key.toLowerCase();
+      if (k === 'escape') {
+        if (state.paused) setPaused(false);
+        else if (state.buildType) { state.buildType = null; syncHud(true); }
+        else if (state.selectedTower) { deselectTower(); syncHud(true); }
+        else setPaused(true);
+      } else if (k === 'p') {
+        ev.preventDefault();
+        togglePause();
+      } else if (k === 'f') {
+        el.speedBtn.click();
+      } else if (k === 'm') {
+        el.soundBtn.click();
+      } else if (k === '1' || k === '2' || k === '3') {
+        if (!state.paused) toggleBuild(L.TOWER_ORDER[Number(k) - 1]);
+      } else if (k === 'enter' || k === ' ') {
+        if (state.paused) { ev.preventDefault(); setPaused(false); }
+        else if (!state.waveActive) { ev.preventDefault(); Sfx.unlock(); startWave(); }
+      } else if (k === 'u') {
+        if (!state.paused) upgradeSelected();
+      } else if (k === 'x') {
+        if (!state.paused) sellSelected();
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && state.phase === 'playing' && !state.paused) setPaused(true);
+    });
+
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', () => setTimeout(handleResize, 150));
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => handleResize());
+      ro.observe(el.stage);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Main loop & init                                                    */
+  /* ------------------------------------------------------------------ */
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    if (!state.booted) return;
+    let raw = (ts - lastFrame) / 1000;
+    lastFrame = ts;
+    if (!(raw > 0)) raw = 0;
+    if (raw > 0.05) raw = 0.05;
+    if (state.phase === 'playing' && !state.paused) {
+      let rem = raw * state.speed;
+      let guard = 0;
+      while (rem > 1e-4 && guard++ < 10 && state.phase === 'playing' && !state.paused) {
+        const step = Math.min(rem, 1 / 60);
+        simulate(step, true);
+        rem -= step;
+      }
+    } else {
+      simulate(raw, false);
+    }
+    syncHud(false);
+    render();
+  }
+
+  function init() {
+    cacheElements();
+    buildWaveDots();
+    buildCards();
+    bindEvents();
+    updateSoundButton();
+    state.booted = true;
+    lastFrame = performance.now();
+    handleResize();
+    requestAnimationFrame(frame);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  /* Small hook used by automated checks; harmless during normal play. */
+  global.__LAIR_DEBUG__ = {
+    state,
+    startRun, startWave, placeTower, upgradeSelected, sellSelected, selectTower, deselectTower, toggleBuild,
+    setPaused, showResult, startWaveDebug: startWave,
+    simulateTick(dt) { simulate(dt || 1 / 60, state.phase === 'playing' && !state.paused); },
+    syncHud() { syncHud(true); }
+  };
+})(window);
