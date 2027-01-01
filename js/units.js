@@ -109,8 +109,8 @@
       ctx.save();
       ctx.clip();
       const mem = ctx.createRadialGradient(-0.08, 0.16, 0.01, -0.16, 0.22, 0.28);
-      mem.addColorStop(0, hexA(glow, 0.35));
-      mem.addColorStop(0.5, hexA(base, 0.16));
+      mem.addColorStop(0, hexA(glow, 0.3 + 0.12 * Math.sin(time * 3.2 + phase * 1.4)));
+      mem.addColorStop(0.5, hexA(base, 0.16 + 0.05 * Math.sin(time * 2.4 + phase)));
       mem.addColorStop(1, hexA(base, 0));
       ctx.fillStyle = mem;
       ctx.fillRect(-0.45, 0.02, 0.5, 0.52);
@@ -516,14 +516,16 @@
       }
     }
 
-    // eyes with inner fire and strong brow
+    // eyes with inner fire, breathing glow and strong brow
+    const eyePulse = 0.82 + 0.18 * Math.sin(time * 4.4 + phase * 1.7);
     for (const sign of [-1, 1]) {
-      const eyeGlow = ctx.createRadialGradient(0.305, sign * 0.086, 0.004, 0.305, sign * 0.086, 0.075);
-      eyeGlow.addColorStop(0, hexA(glow, 0.75));
-      eyeGlow.addColorStop(0.5, hexA(base, 0.24));
+      const eyeR = 0.075 * (0.86 + 0.22 * eyePulse);
+      const eyeGlow = ctx.createRadialGradient(0.305, sign * 0.086, 0.004, 0.305, sign * 0.086, eyeR);
+      eyeGlow.addColorStop(0, hexA(glow, Math.min(1, 0.78 * eyePulse)));
+      eyeGlow.addColorStop(0.5, hexA(base, 0.3 * eyePulse));
       eyeGlow.addColorStop(1, hexA(base, 0));
       ctx.fillStyle = eyeGlow;
-      circle(ctx, 0.305, sign * 0.086, 0.075);
+      circle(ctx, 0.305, sign * 0.086, eyeR);
       ctx.fill();
       ellipsePath(ctx, 0.305, sign * 0.086, 0.034, 0.027, sign * 0.4);
       ctx.fillStyle = '#fffbe6';
@@ -537,6 +539,13 @@
       circle(ctx, 0.299, sign * 0.079, 0.007);
       ctx.fillStyle = 'rgba(255,255,255,0.95)';
       ctx.fill();
+      // bright inner ember that pulses with the elemental core
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = hexA(glow, 0.34 + 0.28 * eyePulse);
+      circle(ctx, 0.31, sign * 0.086, 0.024);
+      ctx.fill();
+      ctx.restore();
       // heavy brow ridge
       ctx.beginPath();
       ctx.moveTo(0.238, sign * 0.052);
@@ -3668,6 +3677,15 @@
     fg.addColorStop(1, 'rgba(255,196,70,0.9)');
     ctx.fillStyle = fg;
     ctx.fill();
+    // licking side wisp
+    const wisp = Math.sin(time * 8.2 + ph * 1.7);
+    ctx.beginPath();
+    ctx.moveTo(-0.055 * s, 0.045 * s);
+    ctx.quadraticCurveTo(-0.16 * s, -0.04 * s, (-0.09 + wisp * 0.06) * s, (-0.2 - wisp * 0.025) * s);
+    ctx.quadraticCurveTo(-0.02 * s, -0.09 * s, 0.02 * s, 0.035 * s);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,128,34,0.5)';
+    ctx.fill();
     // inner flame
     ctx.beginPath();
     ctx.moveTo(sway * 0.5 * s, -0.22 * s * flick);
@@ -3681,14 +3699,14 @@
     ellipsePath(ctx, sway * 0.25 * s, 0.01 * s, 0.038 * s, 0.075 * s * flick, 0);
     ctx.fillStyle = 'rgba(255,250,210,0.95)';
     ctx.fill();
-    // stray embers
-    for (let i = 0; i < 2; i++) {
-      const t = (time * (0.6 + i * 0.23) + ph + i * 0.41) % 1;
-      const ex = Math.sin(time * 4 + i * 2 + ph) * 0.12 * s;
-      const ey = -0.25 * s - t * 0.34 * s;
+    // stray embers spiralling up from the brazier
+    for (let i = 0; i < 4; i++) {
+      const t = (time * (0.5 + i * 0.17) + ph * 1.3 + i * 0.29) % 1;
+      const ex = (Math.sin(time * (3.2 + i * 0.4) + i * 2 + ph) * (0.1 + i * 0.025) + Math.sin(t * 5 + i) * 0.03) * s;
+      const ey = -0.2 * s - t * (0.4 + i * 0.05) * s;
       ctx.globalAlpha = Math.sin(t * Math.PI) * 0.85;
-      circle(ctx, ex, ey, 0.018 * s);
-      ctx.fillStyle = '#ffc85a';
+      circle(ctx, ex, ey, (0.014 + (i % 2) * 0.007) * s);
+      ctx.fillStyle = i % 2 ? '#ffb347' : '#ffe08a';
       ctx.fill();
     }
     ctx.restore();
