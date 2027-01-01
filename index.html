@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0b0813">
-  <meta name="description" content="Lair Defense: Dungeon of the Three Eggs — a dark fantasy tower defense. Summon fire, ice and poison dragons to defend your nest from ten waves of invaders.">
+  <meta name="description" content="Lair Defense: Dungeon of the Three Eggs — a dark fantasy tower defense. Summon fire, ice and poison dragons to defend your nest from fifteen waves of invaders.">
   <title>Lair Defense · Dungeon of the Three Eggs</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23140f24'/%3E%3Cpath d='M32 9c11 0 17 13 17 25 0 12-7 21-17 21S15 46 15 34C15 22 21 9 32 9z' fill='%23ff8a3d' stroke='%23ffd36a' stroke-width='3'/%3E%3Ccircle cx='25' cy='27' r='4' fill='%23fff2c9'/%3E%3Ccircle cx='39' cy='27' r='4' fill='%23fff2c9'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
@@ -57,7 +57,7 @@
           </span>
           <span class="stat-copy">
             <span class="stat-label">Wave</span>
-            <span class="stat-value"><span id="wave-value">1</span><small>/10</small></span>
+            <span class="stat-value"><span id="wave-value">1</span><small>/15</small></span>
           </span>
           <span class="wave-dots" id="wave-dots" aria-hidden="true"></span>
         </div>
@@ -207,14 +207,14 @@
         <p class="intro-eyebrow">A dark fantasy tower defense</p>
         <h1 class="intro-title" id="intro-title"><span>Lair</span> <span>Defense</span></h1>
         <p class="intro-tagline">Dungeon of the Three Eggs</p>
-        <p class="intro-lede">Human invaders are marching on your nest. Summon dragon guardians, breathe fire, frost and venom, and keep all three eggs out of their hands for ten waves.</p>
+        <p class="intro-lede">Human invaders are marching on your nest. Summon dragon guardians, breathe fire, frost and venom, and keep all three eggs out of their hands for fifteen waves.</p>
         <div class="intro-roles" aria-label="Dragon roles">
           <div class="role-chip fire"><i></i><b>Fire</b><span>Burst damage</span></div>
           <div class="role-chip ice"><i></i><b>Ice</b><span>Slows invaders</span></div>
           <div class="role-chip poison"><i></i><b>Poison</b><span>Venom over time</span></div>
         </div>
         <button id="start-btn" class="btn-primary intro-start" type="button">Start Game</button>
-        <p class="intro-foot"><span>10 waves</span><i></i><span>3 dragon breeds</span><i></i><span>3 eggs to protect</span></p>
+        <p class="intro-foot"><span>15 waves</span><i></i><span>3 dragon breeds</span><i></i><span>3 eggs to protect</span></p>
       </div>
     </div>
 
@@ -239,7 +239,7 @@
         <h2 id="result-title">The Lair Holds!</h2>
         <p class="result-sub" id="result-sub"></p>
         <div class="result-stats">
-          <div><span>Waves survived</span><strong id="result-waves">10 / 10</strong></div>
+          <div><span>Waves survived</span><strong id="result-waves">15 / 15</strong></div>
           <div><span>Invaders slain</span><strong id="result-kills">0</strong></div>
           <div><span>Gold earned</span><strong id="result-gold">0</strong></div>
           <div><span>Eggs saved</span><strong id="result-eggs">3 / 3</strong></div>

@@ -4,7 +4,7 @@
 
   const STARTING_GOLD = 250;
   const SELL_REFUND = 0.7;
-  const TOTAL_WAVES = 10;
+  const TOTAL_WAVES = 15;
   const ELITE_HP = 3.3;
   const CARRY_SPEED = 0.85;
 
@@ -55,7 +55,11 @@
   const ENEMY_TYPES = {
     warrior: { key: 'warrior', name: 'Warrior', hp: 86,  speed: 1.08, reward: 8, radius: 0.27, slowResist: 0,    poisonResist: 0 },
     archer:  { key: 'archer',  name: 'Archer',  hp: 58,  speed: 1.50, reward: 9, radius: 0.24, slowResist: 0.08, poisonResist: 0 },
-    mage:    { key: 'mage',    name: 'Mage',    hp: 104, speed: 1.02, reward: 13, radius: 0.26, slowResist: 0.50, poisonResist: 0.25 }
+    mage:    { key: 'mage',    name: 'Mage',    hp: 104, speed: 1.02, reward: 13, radius: 0.26, slowResist: 0.50, poisonResist: 0.25 },
+    crusader:   { key: 'crusader',   name: 'Crusader Knight',   hp: 168, speed: 0.88, reward: 17, radius: 0.29, slowResist: 0.34, poisonResist: 0.18 },
+    templar:    { key: 'templar',    name: 'Templar Knight',    hp: 132, speed: 1.28, reward: 16, radius: 0.27, slowResist: 0.22, poisonResist: 0.10 },
+    blackguard: { key: 'blackguard', name: 'Blackguard Knight', hp: 270, speed: 0.78, reward: 26, radius: 0.32, slowResist: 0.48, poisonResist: 0.30 },
+    boss:       { key: 'boss',       name: 'The Giant King',    hp: 700, speed: 0.54, reward: 400, radius: 0.56, slowResist: 0.55, poisonResist: 0.40, boss: true }
   };
 
   const WAVES = [
@@ -113,6 +117,39 @@
       { type: 'warrior', count: 2, gap: 2.4, delay: 11.5, elite: true },
       { type: 'mage',    count: 1, gap: 1, delay: 17.0, elite: true },
       { type: 'archer',  count: 2, gap: 1.2, delay: 20.5, elite: true }
+    ]},
+    { name: 'Silver Banner', groups: [
+      { type: 'crusader', count: 5, gap: 0.95, delay: 0.5 },
+      { type: 'templar',  count: 6, gap: 0.62, delay: 5.0 },
+      { type: 'archer',   count: 6, gap: 0.45, delay: 9.4 },
+      { type: 'mage',     count: 3, gap: 0.90, delay: 12.6 }
+    ]},
+    { name: 'Crimson Lance', groups: [
+      { type: 'templar',  count: 8, gap: 0.55, delay: 0.5 },
+      { type: 'crusader', count: 5, gap: 0.85, delay: 5.2 },
+      { type: 'mage',     count: 4, gap: 0.80, delay: 10.2 },
+      { type: 'templar',  count: 1, gap: 1, delay: 15.0, elite: true }
+    ]},
+    { name: 'Obsidian March', groups: [
+      { type: 'blackguard', count: 3, gap: 1.35, delay: 0.5 },
+      { type: 'crusader',   count: 5, gap: 0.80, delay: 5.6 },
+      { type: 'archer',     count: 7, gap: 0.42, delay: 9.8 },
+      { type: 'templar',    count: 4, gap: 0.58, delay: 13.4 }
+    ]},
+    { name: 'Knights of Ruin', groups: [
+      { type: 'templar',    count: 4, gap: 0.58, delay: 0.5 },
+      { type: 'crusader',   count: 4, gap: 0.82, delay: 4.2 },
+      { type: 'blackguard', count: 3, gap: 1.25, delay: 9.1 },
+      { type: 'mage',       count: 3, gap: 0.82, delay: 13.2 },
+      { type: 'crusader',   count: 1, gap: 1, delay: 16.8, elite: true },
+      { type: 'templar',    count: 1, gap: 1, delay: 19.4, elite: true }
+    ]},
+    { name: 'The Giant King', groups: [
+      { type: 'templar',    count: 5, gap: 0.55, delay: 0.5 },
+      { type: 'crusader',   count: 4, gap: 0.80, delay: 4.4 },
+      { type: 'mage',       count: 4, gap: 0.78, delay: 8.8 },
+      { type: 'blackguard', count: 2, gap: 1.20, delay: 12.4 },
+      { type: 'boss',       count: 1, gap: 1, delay: 17.0, boss: true }
     ]}
   ];
 
@@ -317,7 +354,8 @@
         events.push({
           t: (g.delay || 0) + i * (g.gap || 0.8),
           type: g.type,
-          elite: !!g.elite
+          elite: !!g.elite,
+          boss: !!g.boss
         });
       }
     }
@@ -327,11 +365,13 @@
 
   function hpMultiplier(wave) {
     const w = wave - 1;
-    return 1 + 0.70 * w + 0.118 * w * w;
+    if (w <= 9) return 1 + 0.70 * w + 0.118 * w * w;
+    const x = w - 9;
+    return 16.858 + 2.15 * x + 0.065 * x * x;
   }
 
   function waveClearBonus(wave) {
-    return 28 + wave * 3;
+    return 28 + wave * 4;
   }
 
   global.LAIR = {

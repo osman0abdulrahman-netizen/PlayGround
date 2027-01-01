@@ -867,6 +867,993 @@
      HUMAN INVADERS
      ========================================================= */
 
+
+  /* =========================================================
+     LATE-GAME KNIGHTS & THE GIANT KING
+     ========================================================= */
+
+  const KNIGHT_PALETTES = {
+    crusader: {
+      steelHi: '#ffffff', steelMid: '#c8d8ef', steelLo: '#5c7195', steelDark: '#28344f',
+      trim: '#f0c96a', trimHi: '#fff2c2', clothHi: '#3f7bd0', clothMid: '#244a8f', clothLo: '#132b59',
+      glow: '#9bd4ff', edge: '#dfeeff'
+    },
+    templar: {
+      steelHi: '#fff3df', steelMid: '#e0c59c', steelLo: '#8a6038', steelDark: '#402818',
+      trim: '#ffd05e', trimHi: '#fff2c2', clothHi: '#d94b3f', clothMid: '#9c272d', clothLo: '#54131e',
+      glow: '#ffb36b', edge: '#ffe2c4'
+    },
+    blackguard: {
+      steelHi: '#b3a4d6', steelMid: '#5b4f7c', steelLo: '#2a2340', steelDark: '#110c1e',
+      trim: '#c79bff', trimHi: '#ead6ff', clothHi: '#432a6c', clothMid: '#2a1746', clothLo: '#120a22',
+      glow: '#b681ff', edge: '#7f5ac9'
+    },
+    boss: {
+      steelHi: '#ffe0ad', steelMid: '#9d6e3f', steelLo: '#4d2c23', steelDark: '#1d0f14',
+      trim: '#ffcf5a', trimHi: '#fff2b0', clothHi: '#b12b31', clothMid: '#701720', clothLo: '#360a15',
+      glow: '#ff7b3d', edge: '#ffb347'
+    }
+  };
+
+  function knightShieldPath(ctx, kind) {
+    if (kind === 'crusader') {
+      // tall tower shield with slightly rounded corners
+      ctx.beginPath();
+      ctx.moveTo(-0.105, -0.135);
+      ctx.quadraticCurveTo(0, -0.165, 0.105, -0.135);
+      ctx.lineTo(0.11, 0.055);
+      ctx.quadraticCurveTo(0.085, 0.135, 0, 0.165);
+      ctx.quadraticCurveTo(-0.085, 0.135, -0.11, 0.055);
+      ctx.closePath();
+    } else if (kind === 'templar') {
+      // classic heater shield
+      ctx.beginPath();
+      ctx.moveTo(-0.1, -0.14);
+      ctx.quadraticCurveTo(0, -0.17, 0.1, -0.14);
+      ctx.lineTo(0.095, 0.015);
+      ctx.quadraticCurveTo(0.075, 0.095, 0, 0.16);
+      ctx.quadraticCurveTo(-0.075, 0.095, -0.095, 0.015);
+      ctx.closePath();
+    } else if (kind === 'blackguard') {
+      // jagged obsidian tower shield
+      ctx.beginPath();
+      ctx.moveTo(-0.115, -0.15);
+      ctx.lineTo(0, -0.17);
+      ctx.lineTo(0.115, -0.15);
+      ctx.lineTo(0.125, -0.035);
+      ctx.lineTo(0.07, 0.01);
+      ctx.lineTo(0.115, 0.085);
+      ctx.lineTo(0.035, 0.14);
+      ctx.lineTo(0, 0.185);
+      ctx.lineTo(-0.035, 0.14);
+      ctx.lineTo(-0.115, 0.085);
+      ctx.lineTo(-0.07, 0.01);
+      ctx.lineTo(-0.125, -0.035);
+      ctx.closePath();
+    } else {
+      // colossal boss shield with flared rim
+      ctx.beginPath();
+      ctx.moveTo(-0.15, -0.17);
+      ctx.quadraticCurveTo(0, -0.215, 0.15, -0.17);
+      ctx.lineTo(0.165, -0.01);
+      ctx.quadraticCurveTo(0.16, 0.135, 0.075, 0.2);
+      ctx.lineTo(0, 0.245);
+      ctx.lineTo(-0.075, 0.2);
+      ctx.quadraticCurveTo(-0.16, 0.135, -0.165, -0.01);
+      ctx.closePath();
+    }
+  }
+
+  function drawKnightShield(ctx, kind, P, o) {
+    const boss = kind === 'boss';
+    const shx = boss ? 0.03 : 0.028, shy = boss ? -0.235 : -0.21;
+    ctx.save();
+    ctx.translate(shx, shy);
+    ctx.rotate(-0.13 + Math.sin((o.walk || 0) * 2) * 0.015);
+    if (boss) ctx.scale(1.08, 1.08);
+
+    // outer dark silhouette
+    knightShieldPath(ctx, kind);
+    ctx.fillStyle = P.steelDark;
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = boss ? 0.044 : 0.034;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // metal rim
+    knightShieldPath(ctx, kind);
+    ctx.fillStyle = P.steelLo;
+    ctx.fill();
+    const rim = ctx.createLinearGradient(-0.12, -0.16, 0.12, 0.17);
+    rim.addColorStop(0, P.trimHi);
+    rim.addColorStop(0.35, P.trim);
+    rim.addColorStop(0.7, P.steelMid);
+    rim.addColorStop(1, P.steelDark);
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = boss ? 0.036 : 0.027;
+    ctx.stroke();
+
+    // inner face
+    ctx.save();
+    ctx.scale(0.79, 0.8);
+    knightShieldPath(ctx, kind);
+    const face = ctx.createRadialGradient(-0.03, -0.05, 0.015, 0, 0.02, 0.22);
+    if (kind === 'crusader') {
+      face.addColorStop(0, '#6ea4ee'); face.addColorStop(0.55, P.clothMid); face.addColorStop(1, P.clothLo);
+    } else if (kind === 'templar') {
+      face.addColorStop(0, '#fffaf0'); face.addColorStop(0.65, '#e8dcc4'); face.addColorStop(1, '#9a8a6c');
+    } else if (kind === 'blackguard') {
+      face.addColorStop(0, '#4b3678'); face.addColorStop(0.5, '#241640'); face.addColorStop(1, '#0c0718');
+    } else {
+      face.addColorStop(0, '#8a2630'); face.addColorStop(0.5, '#52121c'); face.addColorStop(1, '#1e0710');
+    }
+    ctx.fillStyle = face;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(15,8,22,0.8)';
+    ctx.lineWidth = 0.022;
+    ctx.stroke();
+
+    // heraldry
+    ctx.save();
+    ctx.translate(0, 0);
+    if (kind === 'crusader') {
+      // radiant sunburst
+      ctx.fillStyle = P.trim;
+      starPath(ctx, 0, -0.005, 0.075, 8, 0.45, 0.39);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(45,25,8,0.65)';
+      ctx.lineWidth = 0.01;
+      ctx.stroke();
+      circle(ctx, 0, -0.005, 0.036);
+      ctx.fillStyle = P.trimHi;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(90,55,12,0.7)';
+      ctx.lineWidth = 0.009;
+      ctx.stroke();
+      circle(ctx, 0, -0.005, 0.018);
+      ctx.fillStyle = P.clothMid;
+      ctx.fill();
+    } else if (kind === 'templar') {
+      // crimson cross
+      rr(ctx, -0.022, -0.115, 0.044, 0.23, 0.01);
+      ctx.fillStyle = P.clothMid;
+      ctx.fill();
+      rr(ctx, -0.095, -0.03, 0.19, 0.044, 0.01);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(50,12,16,0.55)';
+      ctx.lineWidth = 0.008;
+      ctx.strokeRect(-0.022, -0.115, 0.044, 0.23);
+    } else if (kind === 'blackguard') {
+      // watchful violet eye sigil
+      ctx.beginPath();
+      ctx.moveTo(-0.105, 0);
+      ctx.quadraticCurveTo(0, -0.085, 0.105, 0);
+      ctx.quadraticCurveTo(0, 0.085, -0.105, 0);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(196,156,255,0.2)';
+      ctx.fill();
+      ctx.strokeStyle = P.trim;
+      ctx.lineWidth = 0.018;
+      ctx.stroke();
+      circle(ctx, 0, 0, 0.036);
+      ctx.fillStyle = P.trimHi;
+      ctx.fill();
+      ctx.strokeStyle = P.glow;
+      ctx.lineWidth = 0.016;
+      ctx.stroke();
+      ctx.fillStyle = '#1a1030';
+      ellipsePath(ctx, 0, 0, 0.012, 0.03, 0);
+      ctx.fill();
+      // crown-like shards above
+      for (const sx of [-0.055, 0, 0.055]) {
+        ctx.beginPath();
+        ctx.moveTo(sx - 0.018, -0.105);
+        ctx.lineTo(sx, -0.155);
+        ctx.lineTo(sx + 0.018, -0.105);
+        ctx.closePath();
+        ctx.fillStyle = P.trim;
+        ctx.fill();
+      }
+    } else {
+      // royal flaming crown
+      ctx.fillStyle = P.trim;
+      ctx.beginPath();
+      ctx.moveTo(-0.09, 0.065);
+      ctx.lineTo(-0.105, -0.025);
+      ctx.lineTo(-0.045, 0.015);
+      ctx.lineTo(0, -0.075);
+      ctx.lineTo(0.045, 0.015);
+      ctx.lineTo(0.105, -0.025);
+      ctx.lineTo(0.09, 0.065);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(45,18,6,0.7)';
+      ctx.lineWidth = 0.012;
+      ctx.stroke();
+      rr(ctx, -0.09, 0.055, 0.18, 0.042, 0.012);
+      ctx.fillStyle = P.trimHi;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(60,25,8,0.65)';
+      ctx.lineWidth = 0.011;
+      ctx.stroke();
+      // ember gem
+      circle(ctx, 0, 0.076, 0.022);
+      ctx.fillStyle = P.glow;
+      ctx.fill();
+      ctx.strokeStyle = P.trimHi;
+      ctx.lineWidth = 0.009;
+      ctx.stroke();
+      for (const sx of [-0.105, 0.105]) {
+        starPath(ctx, sx, -0.02, 0.03, 4, 0.32, 0.2);
+        ctx.fillStyle = P.trimHi;
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // rivets around the rim
+    const rivets = kind === 'boss' ? [[-0.125, -0.12], [0.125, -0.12], [-0.14, 0.02], [0.14, 0.02], [-0.07, 0.16], [0.07, 0.16]] : [[-0.095, -0.115], [0.095, -0.115], [-0.1, 0.015], [0.1, 0.015], [0, 0.14]];
+    for (const [rx, ry] of rivets) {
+      circle(ctx, rx, ry, boss ? 0.014 : 0.011);
+      ctx.fillStyle = P.trimHi;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(35,18,8,0.7)';
+      ctx.lineWidth = 0.007;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // rim glint
+    ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+    ctx.lineWidth = 0.014;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, boss ? 0.145 : 0.12, Math.PI * 1.06, Math.PI * 1.46);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawKnightWeapon(ctx, kind, P, o) {
+    const boss = kind === 'boss';
+    const t = o.time || 0;
+    const stride = Math.sin((o.walk || 0) * 2);
+    ctx.save();
+    ctx.translate(0.02, 0.185);
+    ctx.rotate(0.02 + stride * 0.025);
+
+    if (kind === 'crusader') {
+      // flanged warhammer
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 0.055;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-0.08, 0); ctx.lineTo(0.27, 0); ctx.stroke();
+      const shaft = ctx.createLinearGradient(0, -0.02, 0, 0.02);
+      shaft.addColorStop(0, P.steelHi); shaft.addColorStop(0.55, P.steelMid); shaft.addColorStop(1, P.steelLo);
+      ctx.strokeStyle = shaft;
+      ctx.lineWidth = 0.027;
+      ctx.beginPath(); ctx.moveTo(-0.08, 0); ctx.lineTo(0.27, 0); ctx.stroke();
+      ctx.fillStyle = P.trim;
+      rr(ctx, -0.085, -0.035, 0.035, 0.07, 0.012); ctx.fill();
+      // hammer head
+      rr(ctx, 0.245, -0.075, 0.085, 0.15, 0.022);
+      const hg = ctx.createLinearGradient(0.25, -0.075, 0.33, 0.075);
+      hg.addColorStop(0, P.steelHi); hg.addColorStop(0.45, P.steelMid); hg.addColorStop(1, P.steelLo);
+      ctx.fillStyle = hg; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.03; ctx.stroke();
+      // flanges
+      ctx.fillStyle = P.trim;
+      for (const sy of [-0.085, 0.085]) {
+        ctx.beginPath();
+        ctx.moveTo(0.26, sy); ctx.lineTo(0.33, sy * 1.2); ctx.lineTo(0.30, sy * 0.88);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(45,25,10,0.65)'; ctx.lineWidth = 0.012; ctx.stroke();
+      }
+      circle(ctx, 0.288, 0, 0.022);
+      ctx.fillStyle = '#ffe7a8'; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.012; ctx.stroke();
+      // gauntlet gripping
+      circle(ctx, 0.015, 0, 0.045);
+      ctx.fillStyle = P.steelMid; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.024; ctx.stroke();
+    } else if (kind === 'templar') {
+      // long knight's lance with crimson pennant
+      const lg = ctx.createLinearGradient(0, -0.025, 0, 0.025);
+      lg.addColorStop(0, P.steelHi); lg.addColorStop(0.5, '#e6d6b8'); lg.addColorStop(1, P.steelLo);
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(-0.14, -0.02); ctx.lineTo(0.36, -0.012); ctx.lineTo(0.48, 0); ctx.lineTo(0.36, 0.012); ctx.lineTo(-0.14, 0.02);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.026; ctx.lineJoin = 'round'; ctx.stroke();
+      // vamplate hand guard
+      ellipsePath(ctx, 0.085, 0, 0.062, 0.034, 0);
+      ctx.fillStyle = P.trim; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.022; ctx.stroke();
+      circle(ctx, 0.085, 0, 0.017);
+      ctx.fillStyle = P.glow; ctx.fill();
+      // pennant
+      const wave = Math.sin(t * 6 + 1) * 0.02;
+      ctx.beginPath();
+      ctx.moveTo(0.12, -0.018);
+      ctx.quadraticCurveTo(0.19, -0.075 - wave, 0.27, -0.04 + wave);
+      ctx.lineTo(0.24, -0.012);
+      ctx.lineTo(0.27, 0.012 - wave);
+      ctx.quadraticCurveTo(0.19, 0.018, 0.12, 0.018);
+      ctx.closePath();
+      ctx.fillStyle = P.clothMid; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.018; ctx.stroke();
+      // gauntlet
+      circle(ctx, 0.0, 0, 0.042);
+      ctx.fillStyle = P.steelMid; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.022; ctx.stroke();
+    } else {
+      // greatsword for blackguard and boss
+      const len = boss ? 0.52 : 0.42;
+      const wid = boss ? 0.075 : 0.055;
+      ctx.rotate(-(boss ? 0.06 : 0.09));
+      // blade
+      ctx.beginPath();
+      ctx.moveTo(0.0, -wid * 0.45);
+      ctx.lineTo(len * 0.72, -wid);
+      ctx.lineTo(len, 0);
+      ctx.lineTo(len * 0.72, wid);
+      ctx.lineTo(0.0, wid * 0.45);
+      ctx.closePath();
+      const bladeG = ctx.createLinearGradient(0, -wid, len * 0.4, wid);
+      if (boss) {
+        bladeG.addColorStop(0, '#fff1c2'); bladeG.addColorStop(0.35, '#ffb347'); bladeG.addColorStop(0.7, '#a13a2c'); bladeG.addColorStop(1, '#3a1018');
+      } else {
+        bladeG.addColorStop(0, '#cbb8ff'); bladeG.addColorStop(0.4, '#6c5599'); bladeG.addColorStop(0.78, '#2c2245'); bladeG.addColorStop(1, '#120c20');
+      }
+      ctx.fillStyle = bladeG; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = boss ? 0.036 : 0.03; ctx.lineJoin = 'round'; ctx.stroke();
+      // fuller rune line
+      ctx.strokeStyle = boss ? 'rgba(255,226,150,0.85)' : 'rgba(210,178,255,0.8)';
+      ctx.lineWidth = 0.016;
+      ctx.beginPath(); ctx.moveTo(0.02, 0); ctx.lineTo(len * 0.78, 0); ctx.stroke();
+      // jagged notches on blackguard
+      if (!boss) {
+        ctx.fillStyle = P.steelDark;
+        for (let i = 0; i < 3; i++) {
+          const nx = 0.09 + i * 0.095;
+          ctx.beginPath();
+          ctx.moveTo(nx, -wid); ctx.lineTo(nx + 0.03, -wid - 0.038); ctx.lineTo(nx + 0.045, -wid); ctx.closePath(); ctx.fill();
+        }
+      } else {
+        // blazing edge
+        const pulse = 0.7 + 0.3 * Math.sin(t * 7.5 + 0.5);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const glow = ctx.createLinearGradient(0.05, 0, len, 0);
+        glow.addColorStop(0, 'rgba(255,120,40,0)');
+        glow.addColorStop(0.45, `rgba(255,140,50,${0.55 * pulse})`);
+        glow.addColorStop(1, 'rgba(255,220,120,0.85)');
+        ctx.strokeStyle = glow; ctx.lineWidth = 0.05; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0.06, -wid * 1.05); ctx.lineTo(len * 0.72, -wid * 1.15); ctx.lineTo(len * 1.02, 0);
+        ctx.lineTo(len * 0.72, wid * 1.15); ctx.lineTo(0.06, wid * 1.05);
+        ctx.stroke();
+        ctx.restore();
+        for (let i = 0; i < 3; i++) {
+          const fx = len * (0.35 + i * 0.18);
+          const fy = Math.sin(t * 9 + i * 2.1) * 0.02;
+          const fg = 0.1 + 0.06 * Math.sin(t * 11 + i);
+          ctx.fillStyle = `rgba(255,${150 + i * 22},60,${0.7 * pulse})`;
+          starPath(ctx, fx, fy, fg, 4, 0.35, t * 2 + i);
+          ctx.fill();
+        }
+      }
+      // crossguard
+      rr(ctx, -0.025, -0.095, 0.048, 0.19, 0.018);
+      const cg = ctx.createLinearGradient(-0.025, -0.095, 0.023, 0.095);
+      cg.addColorStop(0, P.trimHi); cg.addColorStop(0.5, P.trim); cg.addColorStop(1, P.steelLo);
+      ctx.fillStyle = cg; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.024; ctx.stroke();
+      circle(ctx, 0.0, 0, 0.02);
+      ctx.fillStyle = P.glow; ctx.fill();
+      // grip
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.046; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-0.13, 0); ctx.lineTo(-0.02, 0); ctx.stroke();
+      ctx.strokeStyle = P.clothLo; ctx.lineWidth = 0.028;
+      ctx.beginPath(); ctx.moveTo(-0.13, 0); ctx.lineTo(-0.02, 0); ctx.stroke();
+      // gauntlet gripping
+      circle(ctx, -0.075, 0, 0.042);
+      ctx.fillStyle = P.steelMid; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.022; ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawKnightVariant(ctx, o, kind) {
+    const P = KNIGHT_PALETTES[kind];
+    const boss = kind === 'boss';
+    const walk = o.walk || 0;
+    const time = o.time || 0;
+    const strideA = Math.sin(walk * 2.0);
+    const strideB = -strideA;
+    const flick = Math.sin(walk * 2.0 + 0.7) * 0.035;
+    const big = boss ? 1.14 : 1;
+
+    ctx.save();
+    ctx.scale(big, big);
+
+    /* ---- cape ---- */
+    const capeLen = boss ? 0.58 : kind === 'templar' ? 0.44 : 0.42;
+    const capeW = boss ? 0.33 : 0.29;
+    const ragged = kind === 'blackguard' || boss;
+    ctx.beginPath();
+    ctx.moveTo(-0.015, -0.14);
+    ctx.bezierCurveTo(-0.12, -0.27 - flick, -0.3, -capeW - flick * 1.5, -capeLen, -0.17 - flick * 1.2);
+    if (ragged) {
+      ctx.lineTo(-capeLen + 0.07, -0.09);
+      ctx.lineTo(-capeLen + 0.015, -0.015);
+      ctx.lineTo(-capeLen + 0.075, 0.055);
+      ctx.lineTo(-capeLen + 0.02, 0.125);
+      ctx.lineTo(-capeLen + 0.06, 0.19 + flick * 0.8);
+    } else {
+      ctx.quadraticCurveTo(-0.35, -0.06 - flick * 0.3, -0.4, 0.02);
+      ctx.quadraticCurveTo(-0.35, 0.1 + flick * 0.4, -capeLen, 0.18 + flick * 1.2);
+    }
+    ctx.bezierCurveTo(-0.28, 0.31 + flick * 1.4, -0.12, 0.28 + flick, -0.015, 0.14);
+    ctx.closePath();
+    const capeG = ctx.createLinearGradient(0.0, -0.24, -capeLen, 0.22);
+    capeG.addColorStop(0, P.clothHi);
+    capeG.addColorStop(0.42, P.clothMid);
+    capeG.addColorStop(1, P.clothLo);
+    ctx.fillStyle = capeG;
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = boss ? 0.046 : 0.038;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    // cape folds and trim
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(10,4,16,0.36)';
+    ctx.lineWidth = 0.026;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-0.03, -0.11 + i * 0.095);
+      ctx.quadraticCurveTo(-0.2, -0.13 + i * 0.09 + flick * 0.6, -capeLen + 0.04, -0.16 + i * 0.1);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = hexA(P.trim, 0.55);
+    ctx.lineWidth = boss ? 0.032 : 0.023;
+    ctx.beginPath();
+    ctx.moveTo(-0.05, -0.135);
+    ctx.quadraticCurveTo(-0.22, -0.255 - flick, -capeLen + 0.02, -0.165 - flick);
+    ctx.moveTo(-0.05, 0.135);
+    ctx.quadraticCurveTo(-0.22, 0.255 + flick, -capeLen + 0.02, 0.165 + flick);
+    ctx.stroke();
+    if (boss) {
+      // gold royal border
+      ctx.strokeStyle = P.trim;
+      ctx.lineWidth = 0.014;
+      ctx.beginPath();
+      ctx.moveTo(-0.04, -0.152);
+      ctx.quadraticCurveTo(-0.24, -0.285 - flick, -capeLen + 0.015, -0.18 - flick);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    /* ---- armoured legs ---- */
+    for (const s of [-1, 1]) {
+      const stride = s > 0 ? strideA : strideB;
+      ctx.save();
+      ctx.translate(-0.035 + stride * 0.045, s * (boss ? 0.115 : 0.102));
+      ctx.rotate(stride * 0.16);
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = boss ? 0.1 : 0.082;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-0.03, 0); ctx.lineTo(0.055, 0); ctx.stroke();
+      ctx.strokeStyle = P.steelDark;
+      ctx.lineWidth = boss ? 0.07 : 0.056;
+      ctx.beginPath(); ctx.moveTo(-0.03, 0); ctx.lineTo(0.055, 0); ctx.stroke();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 0.068;
+      ctx.beginPath(); ctx.moveTo(0.0, 0); ctx.lineTo(0.07, 0); ctx.stroke();
+      const legG = ctx.createLinearGradient(0, -0.03, 0, 0.03);
+      legG.addColorStop(0, P.steelHi);
+      legG.addColorStop(0.55, P.steelMid);
+      legG.addColorStop(1, P.steelLo);
+      ctx.strokeStyle = legG;
+      ctx.lineWidth = 0.042;
+      ctx.beginPath(); ctx.moveTo(0.0, 0); ctx.lineTo(0.07, 0); ctx.stroke();
+      // sabaton
+      ellipsePath(ctx, 0.088 + stride * 0.025, 0, 0.058, 0.045, 0);
+      ctx.fillStyle = P.steelDark;
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 0.028;
+      ctx.stroke();
+      ctx.fillStyle = hexA(P.steelMid, 0.65);
+      ellipsePath(ctx, 0.096 + stride * 0.025, 0, 0.032, 0.023, 0);
+      ctx.fill();
+      // knee plate
+      circle(ctx, 0.018, 0, 0.034);
+      ctx.fillStyle = P.steelMid;
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 0.02;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      circle(ctx, 0.011, -0.01, 0.011);
+      ctx.fill();
+      if (kind === 'templar') {
+        // pointed gold knee spur
+        ctx.beginPath();
+        ctx.moveTo(0.038, -0.024); ctx.lineTo(0.082, 0); ctx.lineTo(0.038, 0.024); ctx.closePath();
+        ctx.fillStyle = P.trim; ctx.fill();
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.014; ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /* ---- torso / tabard / cuirass ---- */
+    ellipsePath(ctx, -0.01, 0, 0.175, 0.175, 0);
+    const tunic = ctx.createRadialGradient(-0.065, -0.07, 0.02, -0.01, 0, 0.22);
+    tunic.addColorStop(0, P.clothHi);
+    tunic.addColorStop(0.55, P.clothMid);
+    tunic.addColorStop(1, P.clothLo);
+    ctx.fillStyle = tunic;
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = boss ? 0.046 : 0.038;
+    ctx.stroke();
+
+    // chainmail skirt
+    ctx.save();
+    ellipsePath(ctx, -0.015, 0, 0.173, 0.173, 0);
+    ctx.clip();
+    ctx.strokeStyle = hexA(P.steelHi, 0.3);
+    ctx.lineWidth = 0.013;
+    for (let r = 0; r < 4; r++) {
+      for (let i = 0; i < 9; i++) {
+        const cx = -0.155 + i * 0.037 + (r % 2) * 0.018;
+        const cy = Math.sin((cx + 0.02) * 9.5) * 0.09 + (r - 1.5) * 0.048;
+        if (Math.abs(cy) > 0.15) continue;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 0.016, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // tabard
+    ctx.beginPath();
+    ctx.moveTo(-0.08, -0.058);
+    ctx.lineTo(0.095, -0.066);
+    ctx.lineTo(0.125, 0);
+    ctx.lineTo(0.095, 0.066);
+    ctx.lineTo(-0.08, 0.058);
+    ctx.closePath();
+    const tabG = ctx.createLinearGradient(-0.08, -0.06, 0.12, 0.06);
+    if (kind === 'templar') {
+      tabG.addColorStop(0, '#fffaf0'); tabG.addColorStop(1, '#c9bfa8');
+    } else if (kind === 'blackguard') {
+      tabG.addColorStop(0, '#523a80'); tabG.addColorStop(1, '#1a102e');
+    } else if (kind === 'boss') {
+      tabG.addColorStop(0, '#7d2028'); tabG.addColorStop(1, '#2c0810');
+    } else {
+      tabG.addColorStop(0, '#3c76c4'); tabG.addColorStop(1, '#142d59');
+    }
+    ctx.fillStyle = tabG;
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 0.026;
+    ctx.stroke();
+    // tabard heraldry
+    if (kind === 'crusader') {
+      ctx.strokeStyle = P.trim; ctx.lineWidth = 0.02; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-0.03, -0.045); ctx.lineTo(0.02, 0); ctx.lineTo(-0.03, 0.045); ctx.stroke();
+      starPath(ctx, 0.06, 0, 0.028, 8, 0.45, 0.39);
+      ctx.fillStyle = P.trim; ctx.fill();
+    } else if (kind === 'templar') {
+      rr(ctx, 0.015, -0.056, 0.028, 0.112, 0.006);
+      ctx.fillStyle = P.clothMid; ctx.fill();
+      rr(ctx, -0.035, -0.017, 0.13, 0.034, 0.006);
+      ctx.fill();
+    } else if (kind === 'blackguard') {
+      ctx.beginPath();
+      ctx.moveTo(-0.04, 0); ctx.quadraticCurveTo(0.025, -0.055, 0.095, 0); ctx.quadraticCurveTo(0.025, 0.055, -0.04, 0);
+      ctx.closePath();
+      ctx.strokeStyle = P.trim; ctx.lineWidth = 0.016; ctx.stroke();
+      circle(ctx, 0.03, 0, 0.02);
+      ctx.fillStyle = P.glow; ctx.fill();
+    } else {
+      // boss emblem: blazing crown
+      ctx.fillStyle = P.trim;
+      ctx.beginPath();
+      ctx.moveTo(-0.026, 0.04); ctx.lineTo(-0.038, -0.03); ctx.lineTo(-0.004, -0.004);
+      ctx.lineTo(0.022, -0.046); ctx.lineTo(0.048, -0.004); ctx.lineTo(0.082, -0.03);
+      ctx.lineTo(0.07, 0.04); ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(45,20,6,0.7)'; ctx.lineWidth = 0.012; ctx.stroke();
+      circle(ctx, 0.023, 0.02, 0.016);
+      ctx.fillStyle = P.glow; ctx.fill();
+    }
+
+    // polished cuirass
+    ellipsePath(ctx, 0.058, 0, boss ? 0.115 : 0.106, boss ? 0.132 : 0.12, 0);
+    const cg = ctx.createLinearGradient(0.0, -0.115, 0.15, 0.105);
+    cg.addColorStop(0, P.steelHi);
+    cg.addColorStop(0.35, P.steelMid);
+    cg.addColorStop(0.78, P.steelLo);
+    cg.addColorStop(1, P.steelDark);
+    ctx.fillStyle = cg;
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = boss ? 0.038 : 0.032;
+    ctx.stroke();
+    // breastplate ridge + shading
+    ctx.strokeStyle = 'rgba(255,255,255,0.56)';
+    ctx.lineWidth = 0.018;
+    ctx.beginPath();
+    ctx.moveTo(0.03, 0); ctx.quadraticCurveTo(0.09, -0.008, 0.148, 0);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(16,8,24,0.28)';
+    ctx.lineWidth = 0.014;
+    ctx.beginPath();
+    ctx.moveTo(0.036, 0.032); ctx.quadraticCurveTo(0.092, 0.03, 0.145, 0.022);
+    ctx.stroke();
+    // collar trim
+    ctx.strokeStyle = P.trim;
+    ctx.lineWidth = 0.024;
+    ctx.beginPath(); ctx.arc(0.025, 0, 0.106, -1.02, 1.02); ctx.stroke();
+    ctx.strokeStyle = P.trimHi;
+    ctx.lineWidth = 0.01;
+    ctx.beginPath(); ctx.arc(0.02, 0, 0.106, -0.9, 0.9); ctx.stroke();
+    // rivets
+    for (const [rx, ry] of [[0.04, -0.078], [0.04, 0.078], [0.116, -0.05], [0.116, 0.05]]) {
+      circle(ctx, rx, ry, 0.013);
+      ctx.fillStyle = P.trimHi; ctx.fill();
+      ctx.strokeStyle = 'rgba(35,18,8,0.65)'; ctx.lineWidth = 0.009; ctx.stroke();
+    }
+    if (boss) {
+      // glowing ember cracks across the breastplate
+      ctx.strokeStyle = `rgba(255,130,50,${0.55 + 0.25 * Math.sin(time * 5)})`;
+      ctx.lineWidth = 0.012;
+      ctx.beginPath();
+      ctx.moveTo(0.03, -0.045); ctx.lineTo(0.08, -0.02); ctx.lineTo(0.07, 0.025); ctx.lineTo(0.12, 0.05);
+      ctx.moveTo(0.08, -0.02); ctx.lineTo(0.11, -0.055);
+      ctx.stroke();
+    }
+
+    // belt and buckle
+    ctx.strokeStyle = '#24151a';
+    ctx.lineWidth = boss ? 0.056 : 0.048;
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(-0.02, -0.14);
+    ctx.quadraticCurveTo(-0.05, 0, -0.02, 0.14);
+    ctx.stroke();
+    rr(ctx, -0.067, -0.038, boss ? 0.09 : 0.08, boss ? 0.076 : 0.07, 0.016);
+    ctx.fillStyle = P.trim; ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.024; ctx.stroke();
+    ctx.fillStyle = '#3a1820';
+    rr(ctx, -0.053, -0.025, 0.055, 0.05, 0.01); ctx.fill();
+    ctx.fillStyle = P.trimHi;
+    circle(ctx, -0.04, 0, 0.013); ctx.fill();
+
+    /* ---- pauldrons ---- */
+    for (const s of [-1, 1]) {
+      const py = s * (boss ? 0.19 : 0.178);
+      if (kind === 'crusader' || kind === 'templar') {
+        // layered round pauldrons
+        circle(ctx, -0.004, py + s * 0.014, boss ? 0.095 : 0.085);
+        ctx.fillStyle = P.steelLo; ctx.fill();
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.03; ctx.stroke();
+        circle(ctx, 0.002, py, boss ? 0.083 : 0.075);
+        const sg = ctx.createRadialGradient(-0.024, py - 0.025, 0.01, 0.004, py, 0.09);
+        sg.addColorStop(0, P.steelHi); sg.addColorStop(0.5, P.steelMid); sg.addColorStop(1, P.steelLo);
+        ctx.fillStyle = sg; ctx.fill();
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.028; ctx.stroke();
+        ctx.strokeStyle = P.trim; ctx.lineWidth = 0.016;
+        ctx.beginPath();
+        ctx.arc(0.002, py, 0.058, s > 0 ? 0.15 : Math.PI - 0.15, s > 0 ? Math.PI - 0.15 : Math.PI + 0.15, s < 0);
+        ctx.stroke();
+        if (kind === 'crusader') {
+          // small upright crest fin on the pauldron
+          ctx.beginPath();
+          ctx.moveTo(-0.03, py - s * 0.03);
+          ctx.lineTo(-0.075, py - s * 0.075);
+          ctx.lineTo(0.018, py - s * 0.052);
+          ctx.closePath();
+          ctx.fillStyle = P.trim; ctx.fill();
+          ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.018; ctx.stroke();
+        }
+      } else {
+        // jagged obsidian / royal spiked pauldrons
+        ctx.beginPath();
+        ctx.moveTo(-0.095, py - s * 0.02);
+        ctx.quadraticCurveTo(-0.02, py - s * 0.115, 0.085, py - s * 0.015);
+        ctx.quadraticCurveTo(0.045, py + s * 0.07, -0.03, py + s * 0.065);
+        ctx.closePath();
+        const sg = ctx.createLinearGradient(-0.08, py - s * 0.08, 0.07, py + s * 0.07);
+        sg.addColorStop(0, P.steelHi); sg.addColorStop(0.4, P.steelMid); sg.addColorStop(1, P.steelDark);
+        ctx.fillStyle = sg; ctx.fill();
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.034; ctx.stroke();
+        // outward spike
+        ctx.beginPath();
+        ctx.moveTo(-0.02, py - s * 0.055);
+        ctx.lineTo(-0.06, py - s * (boss ? 0.17 : 0.145));
+        ctx.lineTo(0.04, py - s * 0.06);
+        ctx.closePath();
+        ctx.fillStyle = boss ? P.trim : P.steelLo; ctx.fill();
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.022; ctx.stroke();
+        ctx.strokeStyle = boss ? P.trimHi : P.trim; ctx.lineWidth = 0.014;
+        ctx.beginPath(); ctx.arc(0.002, py, 0.055, s > 0 ? 0.2 : Math.PI - 0.2, s > 0 ? Math.PI - 0.2 : Math.PI + 0.2, s < 0); ctx.stroke();
+        if (boss) {
+          // ember gem in each pauldron
+          circle(ctx, 0.012, py, 0.018);
+          ctx.fillStyle = P.glow; ctx.fill();
+          ctx.strokeStyle = P.trimHi; ctx.lineWidth = 0.01; ctx.stroke();
+        }
+      }
+    }
+
+    /* ---- shield & weapon ---- */
+    drawKnightShield(ctx, kind, P, o);
+    drawKnightWeapon(ctx, kind, P, o);
+
+    /* ---- helmet variants ---- */
+    // neck gorget
+    ellipsePath(ctx, 0.082, 0, 0.088, 0.108, 0);
+    ctx.fillStyle = P.steelLo; ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.032; ctx.stroke();
+    ctx.strokeStyle = P.trim; ctx.lineWidth = 0.016;
+    ctx.beginPath(); ctx.arc(0.08, 0, 0.083, Math.PI * 0.62, Math.PI * 1.38); ctx.stroke();
+
+    if (kind === 'crusader') {
+      // bucket great helm with cross visor and blue plume
+      // plume
+      ctx.beginPath();
+      ctx.moveTo(0.1, -0.02);
+      ctx.bezierCurveTo(0.07, -0.12, -0.02, -0.19 - flick, -0.13, -0.17 - flick * 1.5);
+      ctx.bezierCurveTo(-0.06, -0.1 - flick, 0.02, -0.055, 0.06, 0.015);
+      ctx.closePath();
+      const pg = ctx.createLinearGradient(0.09, -0.05, -0.12, -0.17);
+      pg.addColorStop(0, '#9fd0ff'); pg.addColorStop(0.5, '#3f7bd0'); pg.addColorStop(1, '#18356b');
+      ctx.fillStyle = pg; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.03; ctx.stroke();
+      ctx.strokeStyle = 'rgba(230,246,255,0.55)'; ctx.lineWidth = 0.013;
+      ctx.beginPath(); ctx.moveTo(0.08, -0.04); ctx.quadraticCurveTo(0.01, -0.12 - flick, -0.09, -0.15 - flick); ctx.stroke();
+      // great helm dome
+      rr(ctx, 0.058, -0.108, 0.155, 0.216, 0.075);
+      const hg = ctx.createRadialGradient(0.085, -0.04, 0.012, 0.135, 0, 0.15);
+      hg.addColorStop(0, P.steelHi); hg.addColorStop(0.4, P.steelMid); hg.addColorStop(0.85, P.steelLo); hg.addColorStop(1, P.steelDark);
+      ctx.fillStyle = hg; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.036; ctx.stroke();
+      // flat top ridge
+      ctx.strokeStyle = P.trim; ctx.lineWidth = 0.024; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0.075, 0); ctx.lineTo(0.21, 0); ctx.stroke();
+      ctx.strokeStyle = P.trimHi; ctx.lineWidth = 0.01;
+      ctx.beginPath(); ctx.moveTo(0.08, 0); ctx.lineTo(0.205, 0); ctx.stroke();
+      // visor slit
+      rr(ctx, 0.14, -0.07, 0.062, 0.14, 0.022);
+      ctx.fillStyle = '#0e1420'; ctx.fill();
+      ctx.strokeStyle = hexA(P.steelMid, 0.85); ctx.lineWidth = 0.018; ctx.stroke();
+      // cross-shaped visor bars
+      ctx.strokeStyle = P.steelMid; ctx.lineWidth = 0.016;
+      ctx.beginPath(); ctx.moveTo(0.171, -0.07); ctx.lineTo(0.171, 0.07); ctx.stroke();
+      ctx.fillStyle = P.glow;
+      circle(ctx, 0.176, -0.032, 0.012); ctx.fill();
+      circle(ctx, 0.176, 0.032, 0.012); ctx.fill();
+      // gold rivets
+      for (const [hx, hy] of [[0.08, -0.088], [0.08, 0.088], [0.178, -0.094], [0.178, 0.094]]) {
+        circle(ctx, hx, hy, 0.012); ctx.fillStyle = P.trimHi; ctx.fill();
+        ctx.strokeStyle = 'rgba(30,18,10,0.65)'; ctx.lineWidth = 0.008; ctx.stroke();
+      }
+    } else if (kind === 'templar') {
+      // crested sallet with pointed crown and crimson plume
+      ctx.beginPath();
+      ctx.moveTo(0.09, -0.02);
+      ctx.bezierCurveTo(0.045, -0.13, -0.035, -0.18 - flick, -0.15, -0.16 - flick * 1.5);
+      ctx.bezierCurveTo(-0.07, -0.095 - flick, 0.0, -0.045, 0.05, 0.02);
+      ctx.closePath();
+      const pg = ctx.createLinearGradient(0.08, -0.05, -0.14, -0.16);
+      pg.addColorStop(0, '#ff8c6e'); pg.addColorStop(0.5, '#d94b3f'); pg.addColorStop(1, '#6e1b24');
+      ctx.fillStyle = pg; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.03; ctx.stroke();
+      // helm dome
+      ellipsePath(ctx, 0.125, 0, 0.118, 0.105, 0);
+      const hg = ctx.createRadialGradient(0.085, -0.045, 0.012, 0.125, 0, 0.125);
+      hg.addColorStop(0, P.steelHi); hg.addColorStop(0.42, P.steelMid); hg.addColorStop(0.85, P.steelLo); hg.addColorStop(1, P.steelDark);
+      ctx.fillStyle = hg; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.036; ctx.stroke();
+      // pointed top
+      ctx.beginPath();
+      ctx.moveTo(0.055, -0.075);
+      ctx.quadraticCurveTo(0.1, -0.165, 0.175, -0.095);
+      ctx.quadraticCurveTo(0.115, -0.1, 0.055, -0.075);
+      ctx.closePath();
+      ctx.fillStyle = P.trim; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.024; ctx.stroke();
+      // gold crest band + nose guard
+      ctx.strokeStyle = P.trim; ctx.lineWidth = 0.022;
+      ctx.beginPath(); ctx.arc(0.118, 0, 0.09, -1.25, 1.25); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0.205, -0.018); ctx.lineTo(0.228, 0); ctx.lineTo(0.205, 0.018); ctx.stroke();
+      // face opening
+      rr(ctx, 0.165, -0.055, 0.048, 0.11, 0.02);
+      ctx.fillStyle = '#24141a'; ctx.fill();
+      ctx.strokeStyle = P.trim; ctx.lineWidth = 0.014; ctx.stroke();
+      // eyes
+      ctx.fillStyle = P.glow;
+      circle(ctx, 0.19, -0.025, 0.011); ctx.fill();
+      circle(ctx, 0.19, 0.025, 0.011); ctx.fill();
+      // rivets and shine
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.016; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0.118, 0, 0.072, Math.PI * 1.05, Math.PI * 1.65); ctx.stroke();
+      for (const [hx, hy] of [[0.072, -0.072], [0.072, 0.072], [0.175, -0.075], [0.175, 0.075]]) {
+        circle(ctx, hx, hy, 0.011); ctx.fillStyle = P.trimHi; ctx.fill();
+        ctx.strokeStyle = 'rgba(35,18,8,0.65)'; ctx.lineWidth = 0.008; ctx.stroke();
+      }
+    } else if (kind === 'blackguard') {
+      // horned obsidian helm with burning violet eyes
+      // horns sweeping back
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(0.08, s * 0.075);
+        ctx.bezierCurveTo(0.03, s * 0.19, -0.09, s * 0.22, -0.18, s * 0.13);
+        ctx.bezierCurveTo(-0.1, s * 0.145, -0.02, s * 0.125, 0.045, s * 0.045);
+        ctx.closePath();
+        const hg = ctx.createLinearGradient(0.05, s * 0.06, -0.15, s * 0.17);
+        hg.addColorStop(0, P.steelMid); hg.addColorStop(0.5, P.steelLo); hg.addColorStop(1, P.steelDark);
+        ctx.fillStyle = hg; ctx.fill();
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.03; ctx.lineJoin = 'round'; ctx.stroke();
+        ctx.strokeStyle = hexA(P.trim, 0.5); ctx.lineWidth = 0.012;
+        ctx.beginPath();
+        ctx.moveTo(0.055, s * 0.08);
+        ctx.quadraticCurveTo(-0.04, s * 0.175, -0.155, s * 0.135);
+        ctx.stroke();
+      }
+      // pointed cowl/helm
+      ctx.beginPath();
+      ctx.moveTo(0.035, -0.1);
+      ctx.quadraticCurveTo(0.095, -0.145, 0.19, -0.075);
+      ctx.quadraticCurveTo(0.245, 0, 0.195, 0.075);
+      ctx.quadraticCurveTo(0.095, 0.145, 0.035, 0.1);
+      ctx.quadraticCurveTo(0.075, 0, 0.035, -0.1);
+      ctx.closePath();
+      const hg = ctx.createRadialGradient(0.1, -0.045, 0.012, 0.13, 0, 0.15);
+      hg.addColorStop(0, P.steelHi); hg.addColorStop(0.32, P.steelMid); hg.addColorStop(0.78, P.steelLo); hg.addColorStop(1, P.steelDark);
+      ctx.fillStyle = hg; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.036; ctx.stroke();
+      // dark visor gash
+      ctx.beginPath();
+      ctx.moveTo(0.12, -0.07);
+      ctx.quadraticCurveTo(0.215, -0.02, 0.205, 0);
+      ctx.quadraticCurveTo(0.215, 0.02, 0.12, 0.07);
+      ctx.quadraticCurveTo(0.165, 0, 0.12, -0.07);
+      ctx.closePath();
+      ctx.fillStyle = '#0b0614'; ctx.fill();
+      ctx.strokeStyle = P.trim; ctx.lineWidth = 0.015; ctx.stroke();
+      // blazing violet eyes
+      const pulse = 0.75 + 0.25 * Math.sin(time * 6 + walk);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const s of [-1, 1]) {
+        const eg = ctx.createRadialGradient(0.17, s * 0.028, 0.002, 0.17, s * 0.028, 0.045 * pulse);
+        eg.addColorStop(0, 'rgba(240,220,255,0.95)');
+        eg.addColorStop(0.45, 'rgba(190,130,255,0.65)');
+        eg.addColorStop(1, 'rgba(140,80,255,0)');
+        ctx.fillStyle = eg;
+        starPath(ctx, 0.175, s * 0.03, 0.05 * pulse, 4, 0.32, s * 0.3);
+        ctx.fill();
+      }
+      ctx.restore();
+      // forehead rune gem
+      ctx.beginPath();
+      ctx.moveTo(0.118, -0.055); ctx.lineTo(0.15, 0); ctx.lineTo(0.118, 0.055); ctx.lineTo(0.095, 0);
+      ctx.closePath();
+      ctx.fillStyle = P.trim; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.016; ctx.stroke();
+      circle(ctx, 0.12, 0, 0.014); ctx.fillStyle = P.trimHi; ctx.fill();
+    } else {
+      // THE GIANT KING: colossal horned crown-helm with burning gaze
+      // great curved horns with gold bands
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(0.09, s * 0.09);
+        ctx.bezierCurveTo(0.035, s * 0.25, -0.12, s * 0.31, -0.25, s * 0.19);
+        ctx.bezierCurveTo(-0.15, s * 0.21, -0.04, s * 0.17, 0.04, s * 0.055);
+        ctx.closePath();
+        const hg = ctx.createLinearGradient(0.06, s * 0.07, -0.22, s * 0.23);
+        hg.addColorStop(0, P.steelHi); hg.addColorStop(0.3, P.steelMid); hg.addColorStop(0.72, P.steelLo); hg.addColorStop(1, P.steelDark);
+        ctx.fillStyle = hg; ctx.fill();
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.038; ctx.lineJoin = 'round'; ctx.stroke();
+        // gold bands on the horn
+        ctx.strokeStyle = P.trim; ctx.lineWidth = 0.024;
+        for (let i = 1; i <= 2; i++) {
+          const f = i / 3;
+          const hx = 0.06 - f * 0.25, hy = s * (0.12 + f * 0.11);
+          ctx.beginPath(); ctx.moveTo(hx - 0.03, hy - 0.018 * s); ctx.lineTo(hx + 0.035, hy + 0.018 * s); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(255,244,200,0.55)'; ctx.lineWidth = 0.014;
+        ctx.beginPath();
+        ctx.moveTo(0.08, s * 0.11);
+        ctx.quadraticCurveTo(-0.03, s * 0.24, -0.2, s * 0.2);
+        ctx.stroke();
+      }
+      // massive helm
+      ctx.beginPath();
+      ctx.moveTo(0.025, -0.115);
+      ctx.quadraticCurveTo(0.1, -0.17, 0.21, -0.09);
+      ctx.quadraticCurveTo(0.275, 0, 0.215, 0.09);
+      ctx.quadraticCurveTo(0.1, 0.17, 0.025, 0.115);
+      ctx.quadraticCurveTo(0.07, 0, 0.025, -0.115);
+      ctx.closePath();
+      const hg = ctx.createRadialGradient(0.095, -0.05, 0.015, 0.14, 0, 0.18);
+      hg.addColorStop(0, P.steelHi); hg.addColorStop(0.28, P.steelMid); hg.addColorStop(0.72, P.steelLo); hg.addColorStop(1, P.steelDark);
+      ctx.fillStyle = hg; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.042; ctx.stroke();
+      // crown points rising from the brow
+      ctx.beginPath();
+      ctx.moveTo(0.05, -0.095);
+      ctx.lineTo(0.005, -0.2);
+      ctx.lineTo(0.085, -0.135);
+      ctx.lineTo(0.06, -0.235);
+      ctx.lineTo(0.135, -0.145);
+      ctx.lineTo(0.155, -0.235);
+      ctx.lineTo(0.195, -0.125);
+      ctx.lineTo(0.25, -0.19);
+      ctx.lineTo(0.235, -0.07);
+      ctx.quadraticCurveTo(0.155, -0.025, 0.05, -0.095);
+      ctx.closePath();
+      const crownG = ctx.createLinearGradient(0.02, -0.23, 0.25, -0.06);
+      crownG.addColorStop(0, P.trimHi); crownG.addColorStop(0.45, P.trim); crownG.addColorStop(1, P.steelMid);
+      ctx.fillStyle = crownG; ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 0.03; ctx.lineJoin = 'round'; ctx.stroke();
+      // crown jewels
+      for (const [jx, jy, jc] of [[0.062, -0.205, '#ff5d4a'], [0.155, -0.2, '#ff5d4a'], [0.24, -0.17, '#ffd76a']]) {
+        circle(ctx, jx, jy, 0.016);
+        ctx.fillStyle = jc; ctx.fill();
+        ctx.strokeStyle = 'rgba(50,18,8,0.7)'; ctx.lineWidth = 0.009; ctx.stroke();
+      }
+      // brow band
+      ctx.strokeStyle = P.trim; ctx.lineWidth = 0.028;
+      ctx.beginPath(); ctx.moveTo(0.055, -0.08); ctx.quadraticCurveTo(0.155, -0.022, 0.238, -0.072); ctx.stroke();
+      ctx.strokeStyle = P.trimHi; ctx.lineWidth = 0.011;
+      ctx.beginPath(); ctx.moveTo(0.065, -0.088); ctx.quadraticCurveTo(0.155, -0.035, 0.232, -0.08); ctx.stroke();
+      // glowing visor
+      ctx.beginPath();
+      ctx.moveTo(0.14, -0.075);
+      ctx.quadraticCurveTo(0.255, -0.03, 0.24, 0);
+      ctx.quadraticCurveTo(0.255, 0.03, 0.14, 0.075);
+      ctx.quadraticCurveTo(0.195, 0, 0.14, -0.075);
+      ctx.closePath();
+      ctx.fillStyle = '#10060a'; ctx.fill();
+      ctx.strokeStyle = P.trim; ctx.lineWidth = 0.02; ctx.stroke();
+      // burning eyes
+      const pulse2 = 0.78 + 0.22 * Math.sin(time * 5.2 + walk);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const s of [-1, 1]) {
+        const eg = ctx.createRadialGradient(0.2, s * 0.034, 0.004, 0.2, s * 0.034, 0.062 * pulse2);
+        eg.addColorStop(0, 'rgba(255,250,220,0.98)');
+        eg.addColorStop(0.35, 'rgba(255,170,60,0.85)');
+        eg.addColorStop(1, 'rgba(255,80,20,0)');
+        ctx.fillStyle = eg;
+        starPath(ctx, 0.205, s * 0.035, 0.068 * pulse2, 4, 0.34, s * 0.25);
+        ctx.fill();
+      }
+      ctx.restore();
+      // steam/ember wisps from the helm vents
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) {
+        const ph = (time * 1.2 + i * 0.37) % 1;
+        const ex = 0.06 - ph * 0.12, ey = -0.14 - ph * 0.08 - i * 0.01;
+        ctx.fillStyle = `rgba(255,${140 + i * 30},60,${(1 - ph) * 0.6})`;
+        starPath(ctx, ex, ey, 0.022 + ph * 0.02, 4, 0.3, time * 2 + i);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
   function drawEnemy(ctx, o) {
     const type = o.type;
     const S = (o.radius / 0.26) * (o.elite ? 1.13 : 1) * (o.age != null ? Math.min(1, 0.45 + o.age * 3.2) : 1);
@@ -879,10 +1866,37 @@
     ctx.save();
     ctx.translate(x + 0.025 * S, y + 0.055 * S);
     ctx.scale(1, 0.6);
-    circle(ctx, 0, 0, 0.27 * S);
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    circle(ctx, 0, 0, (o.boss ? 0.36 : 0.27) * S);
+    ctx.fillStyle = o.boss ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0.5)';
     ctx.fill();
     ctx.restore();
+
+    // boss menacing aura
+    if (o.boss) {
+      ctx.save();
+      const pulse = 0.72 + 0.28 * Math.sin(time * 2.8);
+      const ar = 0.5 * S;
+      const ag = ctx.createRadialGradient(x, y + 0.04, 0.06 * S, x, y + 0.04, ar);
+      ag.addColorStop(0, `rgba(255,110,45,${0.2 * pulse})`);
+      ag.addColorStop(0.55, `rgba(200,45,35,${0.12 * pulse})`);
+      ag.addColorStop(1, 'rgba(120,20,30,0)');
+      ctx.fillStyle = ag;
+      ellipsePath(ctx, x, y + 0.04, ar, ar * 0.68, 0);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255,190,90,${0.55 * pulse})`;
+      ctx.lineWidth = 0.032;
+      ctx.setLineDash([0.11, 0.075]);
+      ctx.lineDashOffset = -time * 0.5;
+      ellipsePath(ctx, x, y + 0.04, 0.36 * S, 0.23 * S, 0);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255,105,60,${0.38 * pulse})`;
+      ctx.setLineDash([0.06, 0.06]);
+      ctx.lineDashOffset = time * 0.35;
+      ellipsePath(ctx, x, y + 0.04, 0.29 * S, 0.185 * S, 0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
 
     // gold ring for elite
     if (o.elite) {
@@ -1816,6 +2830,8 @@
       ctx.moveTo(0.05, -0.058);
       ctx.quadraticCurveTo(0.09, -0.03, 0.088, 0.02);
       ctx.stroke();
+    } else if (type === 'crusader' || type === 'templar' || type === 'blackguard' || type === 'boss') {
+      drawKnightVariant(ctx, o, type);
     } else {
       /* ---- arcane invoker ---- */
       const elite = !!o.elite;
@@ -2240,7 +3256,7 @@
     if (o.slow) {
       ctx.save();
       ctx.globalAlpha = 0.2;
-      ellipsePath(ctx, x, y - 0.02, 0.27 * S, 0.29 * S, 0);
+      ellipsePath(ctx, x, y - 0.02, (o.boss ? 0.36 : 0.27) * S, (o.boss ? 0.38 : 0.29) * S, 0);
       ctx.fillStyle = '#8fe7ff';
       ctx.fill();
       ctx.restore();
@@ -2271,7 +3287,7 @@
       ctx.save();
       ctx.globalAlpha = Math.min(0.45, o.hitFlash * 3.2);
       ctx.globalCompositeOperation = 'lighter';
-      ellipsePath(ctx, x, y, 0.26 * S, 0.26 * S, 0);
+      ellipsePath(ctx, x, y, (o.boss ? 0.34 : 0.26) * S, (o.boss ? 0.34 : 0.26) * S, 0);
       ctx.fillStyle = '#ffffff';
       ctx.fill();
       ctx.restore();
@@ -2286,20 +3302,39 @@
 
   function drawHealthBar(ctx, x, y, pct, width, opts) {
     const o = opts || {};
-    const w = width * (o.elite ? 1.28 : 1) * (o.carried ? 1.14 : 1);
-    const h = o.elite ? 0.086 : 0.068;
+    const boss = !!o.boss;
+    const w = width * (boss ? 1.24 : o.elite ? 1.28 : 1) * (o.carried ? 1.14 : 1);
+    const h = boss ? 0.115 : o.elite ? 0.086 : 0.068;
     const x0 = x - w / 2, y0 = y - h / 2;
     const p = Math.max(0, Math.min(1, pct));
     ctx.save();
-    rr(ctx, x0 - 0.022, y0 - 0.022, w + 0.044, h + 0.044, h / 2 + 0.022);
-    ctx.fillStyle = 'rgba(8,5,14,0.86)';
+    if (boss) {
+      // boss nameplate
+      ctx.font = '700 0.17px "Trebuchet MS", "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 0.045;
+      ctx.strokeStyle = 'rgba(10,5,14,0.92)';
+      ctx.strokeText('THE GIANT KING', x, y0 - 0.165);
+      ctx.fillStyle = '#ffe0a0';
+      ctx.fillText('THE GIANT KING', x, y0 - 0.165);
+    }
+    rr(ctx, x0 - (boss ? 0.032 : 0.022), y0 - (boss ? 0.032 : 0.022), w + (boss ? 0.064 : 0.044), h + (boss ? 0.064 : 0.044), h / 2 + (boss ? 0.032 : 0.022));
+    ctx.fillStyle = boss ? 'rgba(14,6,12,0.94)' : 'rgba(8,5,14,0.86)';
     ctx.fill();
-    ctx.strokeStyle = o.carried ? 'rgba(255,214,120,0.9)' : 'rgba(0,0,0,0.78)';
-    ctx.lineWidth = o.carried ? 0.03 : 0.022;
+    ctx.strokeStyle = boss ? 'rgba(255,196,92,0.95)' : o.carried ? 'rgba(255,214,120,0.9)' : 'rgba(0,0,0,0.78)';
+    ctx.lineWidth = boss ? 0.032 : o.carried ? 0.03 : 0.022;
     ctx.stroke();
     if (p > 0) {
-      const col = p > 0.55 ? '#5ee06a' : p > 0.28 ? '#ffc147' : '#ff5b55';
-      const top = p > 0.55 ? '#b4ffb0' : p > 0.28 ? '#ffe6a1' : '#ffb0aa';
+      let col, top;
+      if (boss) {
+        col = p > 0.5 ? '#ff7a36' : p > 0.25 ? '#ff4b3e' : '#d2263c';
+        top = p > 0.5 ? '#ffd27a' : p > 0.25 ? '#ff9d6e' : '#ff7a8e';
+      } else {
+        col = p > 0.55 ? '#5ee06a' : p > 0.28 ? '#ffc147' : '#ff5b55';
+        top = p > 0.55 ? '#b4ffb0' : p > 0.28 ? '#ffe6a1' : '#ffb0aa';
+      }
       const g = ctx.createLinearGradient(x0, y0, x0, y0 + h);
       g.addColorStop(0, top);
       g.addColorStop(0.45, col);
@@ -2307,8 +3342,38 @@
       rr(ctx, x0, y0, Math.max(h, w * p), h, h / 2);
       ctx.fillStyle = g;
       ctx.fill();
+      if (boss) {
+        // segment ticks across the boss health bar
+        ctx.strokeStyle = 'rgba(28,10,12,0.55)';
+        ctx.lineWidth = 0.012;
+        for (let i = 1; i < 8; i++) {
+          const tx = x0 + (w * i) / 8;
+          ctx.beginPath(); ctx.moveTo(tx, y0 + 0.012); ctx.lineTo(tx, y0 + h - 0.012); ctx.stroke();
+        }
+      }
     }
-    if (o.elite) {
+    if (boss) {
+      // royal crown left of the bar
+      const cx = x0 - 0.13, cy = y;
+      ctx.fillStyle = '#ffd25e';
+      ctx.strokeStyle = '#1a0f0a';
+      ctx.lineWidth = 0.024;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 0.075, cy + 0.06);
+      ctx.lineTo(cx - 0.095, cy - 0.055);
+      ctx.lineTo(cx - 0.03, cy - 0.005);
+      ctx.lineTo(cx, cy - 0.085);
+      ctx.lineTo(cx + 0.03, cy - 0.005);
+      ctx.lineTo(cx + 0.095, cy - 0.055);
+      ctx.lineTo(cx + 0.075, cy + 0.06);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      circle(ctx, cx, cy + 0.012, 0.018);
+      ctx.fillStyle = '#ff6a3d'; ctx.fill();
+    }
+    if (o.elite && !boss) {
       // tiny crown to the left of the bar
       const cx = x0 - 0.11, cy = y;
       ctx.fillStyle = '#ffd25e';
