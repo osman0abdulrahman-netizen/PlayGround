@@ -6,6 +6,17 @@
     let ctx = null, master = null, noiseBuffer = null;
     let muted = false;
     const lastPlayed = {};
+    // Procedural dungeon soundtrack state (no external files).
+    let musicGain = null, musicArpBus = null, musicTimer = null;
+    let musicStep = 0, nextMusicTime = 0;
+    const BGM_BPM = 84;
+    const BGM_STEP = 60 / BGM_BPM / 2; // eighth notes
+    const BGM_BARS = [
+      { root: 73.42, fifth: 110.00, chord: [146.83, 174.61, 220.00, 293.66] }, // D minor
+      { root: 58.27, fifth: 87.31,  chord: [116.54, 146.83, 174.61, 233.08] }, // Bb major
+      { root: 98.00, fifth: 146.83, chord: [196.00, 233.08, 293.66, 392.00] }, // G minor
+      { root: 110.00, fifth: 164.81, chord: [220.00, 277.18, 329.63, 440.00] } // A major (V)
+    ];
 
     function supported() {
       return !!(global.AudioContext || global.webkitAudioContext);
@@ -32,9 +43,159 @@
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
 
+    /* ---------------- retro fantasy dungeon soundtrack ---------------- */
+    function initMusicGraph() {
+      if (!ctx || musicGain) return;
+      musicGain = ctx.createGain();
+      musicGain.gain.value = 0.72;
+      musicGain.connect(master);
+
+      // A small dungeon echo on the harp arpeggio; no external assets.
+      const echo = ctx.createDelay(1);
+      echo.delayTime.value = 0.34;
+      const feedback = ctx.createGain();
+      feedback.gain.value = 0.24;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.27;
+      musicArpBus = ctx.createGain();
+      musicArpBus.gain.value = 1;
+      musicArpBus.connect(musicGain);
+      musicArpBus.connect(echo);
+      echo.connect(feedback);
+      feedback.connect(echo);
+      echo.connect(wet);
+      wet.connect(musicGain);
+    }
+
+    function bgmNote(freq, when, dur, opts) {
+      if (!ctx || !musicGain) return;
+      const o = opts || {};
+      const osc = ctx.createOscillator();
+      osc.type = o.type || 'triangle';
+      osc.frequency.setValueAtTime(Math.max(20, freq), when);
+      if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.to), when + (o.glide || dur));
+      if (o.detune) osc.detune.setValueAtTime(o.detune, when);
+      let out = osc;
+      if (o.lp) {
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(o.lp, when);
+        filter.Q.value = o.q == null ? 0.7 : o.q;
+        osc.connect(filter);
+        out = filter;
+      }
+      const g = ctx.createGain();
+      const vol = Math.max(0.0002, o.vol || 0.05);
+      const attack = o.attack || 0.012;
+      const hold = o.hold || 0;
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(vol, when + attack);
+      if (hold > 0 && when + attack + hold < when + dur - 0.05) {
+        g.gain.setValueAtTime(vol, when + attack + hold);
+      }
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      out.connect(g);
+      g.connect(o.bus || musicGain);
+      osc.start(when);
+      osc.stop(when + dur + 0.05);
+    }
+
+    function bgmNoise(when, dur, opts) {
+      if (!ctx || !musicGain) return;
+      const o = opts || {};
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = o.type || 'bandpass';
+      filter.frequency.setValueAtTime(Math.max(30, o.freq || 1200), when);
+      if (o.to) filter.frequency.exponentialRampToValueAtTime(Math.max(30, o.to), when + dur);
+      filter.Q.value = o.q == null ? 0.7 : o.q;
+      const g = ctx.createGain();
+      const vol = Math.max(0.0002, o.vol || 0.02);
+      const attack = o.attack || 0.004;
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(vol, when + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(o.bus || musicGain);
+      src.start(when, Math.random());
+      src.stop(when + dur + 0.05);
+    }
+
+    function scheduleBgmStep(step, when) {
+      const barIdx = Math.floor(step / 8) % BGM_BARS.length;
+      const s = step % 8;
+      const bar = BGM_BARS[barIdx];
+      const barDur = BGM_STEP * 8;
+
+      if (s === 0) {
+        // Soft war-drum heartbeat and a low brass-like pad under each bar.
+        bgmNote(58, when, 0.26, { type: 'sine', to: 35, vol: 0.14, attack: 0.006 });
+        bgmNoise(when, 0.12, { type: 'lowpass', freq: 200, to: 70, vol: 0.032 });
+        const padNotes = [bar.chord[0], bar.chord[2], bar.chord[3]];
+        padNotes.forEach((f, i) => {
+          bgmNote(f, when, barDur * 0.96, {
+            type: 'sawtooth', lp: 760, q: 0.7, vol: 0.019,
+            attack: 0.34, hold: barDur * 0.52, detune: (i - 1) * 4
+          });
+        });
+      }
+
+      if (s === 0 || s === 4) {
+        const f = s === 0 ? bar.root : bar.fifth;
+        // Warm sub + retro low-passed pulse bass on beats 1 and 3.
+        bgmNote(f, when, 0.58, { type: 'triangle', vol: 0.074, attack: 0.012, hold: 0.2 });
+        bgmNote(f, when, 0.44, { type: 'square', lp: 230, q: 0.8, vol: 0.032, attack: 0.01, hold: 0.12 });
+        if (s === 4) bgmNote(56, when, 0.24, { type: 'sine', to: 34, vol: 0.085, attack: 0.006 });
+      }
+
+      // Plucked dungeon-harp arpeggio with an occasional high celesta glint.
+      const arp = [0, 1, 2, 3, 2, 1, 2, 1];
+      const note = bar.chord[arp[s]];
+      bgmNote(note, when, 0.38, {
+        type: 'triangle', vol: s === 0 ? 0.054 : 0.044,
+        attack: 0.004, bus: musicArpBus, detune: (s % 2 ? 3 : -3)
+      });
+      bgmNote(note * 2, when, 0.22, {
+        type: 'sine', vol: 0.014, attack: 0.004, bus: musicArpBus
+      });
+      if (s === 7 && barIdx % 2 === 1) {
+        bgmNote(bar.chord[3] * 2, when, 0.72, {
+          type: 'sine', vol: 0.022, attack: 0.006, bus: musicArpBus
+        });
+      }
+      if (s === 2 || s === 6) {
+        bgmNoise(when, 0.045, { type: 'highpass', freq: 5600, vol: 0.008 });
+      }
+    }
+
+    function pumpBgm() {
+      if (!ctx || !musicGain) return;
+      if (nextMusicTime < ctx.currentTime - 0.35) nextMusicTime = ctx.currentTime + 0.07;
+      const horizon = ctx.currentTime + 0.95;
+      while (nextMusicTime < horizon) {
+        scheduleBgmStep(musicStep, nextMusicTime);
+        musicStep += 1;
+        nextMusicTime += BGM_STEP;
+      }
+    }
+
+    function startBgm() {
+      if (!ctx || musicTimer) return;
+      initMusicGraph();
+      nextMusicTime = ctx.currentTime + 0.08;
+      musicStep = 0;
+      pumpBgm();
+      musicTimer = setInterval(pumpBgm, 150);
+    }
+
     function unlock() {
       init();
+      startBgm();
       if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+      if (ctx && ctx.state === 'running') pumpBgm();
     }
 
     function ok(key, minGap) {
@@ -156,6 +317,58 @@
       blast(strength, kind, 0);
     }
 
+    // A throaty summoning roar for a newly placed dragon, colored by element.
+    function playRoar(type) {
+      const base = type === 'fire' ? 86 : type === 'ice' ? 98 : 78;
+      // Chest growl with a rising snarl and falling release.
+      tone(base * 1.45, 0.16, { type: 'sawtooth', vol: 0.095, to: base * 2.15, attack: 0.04 });
+      tone(base * 2.15, 0.44, { type: 'sawtooth', vol: 0.105, to: base * 0.78, attack: 0.05, delay: 0.14 });
+      tone(base * 0.62, 0.72, { type: 'sine', vol: 0.16, to: base * 0.36, attack: 0.05, delay: 0.02 });
+      tone(base * 1.05, 0.52, { type: 'triangle', vol: 0.07, to: base * 0.55, attack: 0.07, delay: 0.03 });
+      noise(0.62, { type: 'bandpass', freq: 640, to: 240, q: 0.95, vol: 0.12, attack: 0.055 });
+      noise(0.4, { type: 'lowpass', freq: 330, to: 110, vol: 0.085, attack: 0.06, delay: 0.08 });
+      if (type === 'fire') {
+        noise(0.22, { type: 'highpass', freq: 3300, vol: 0.035, delay: 0.15 });
+        for (let i = 0; i < 3; i++) {
+          noise(0.06, { type: 'bandpass', freq: 1500 + i * 500, q: 1.2, vol: 0.045, delay: 0.22 + i * 0.055 });
+        }
+        tone(base * 3, 0.26, { type: 'triangle', vol: 0.035, to: base * 1.4, delay: 0.14 });
+      } else if (type === 'ice') {
+        tone(1396.9, 0.28, { type: 'triangle', vol: 0.06, to: 2093, delay: 0.12 });
+        tone(1864.7, 0.34, { type: 'sine', vol: 0.045, to: 2793, delay: 0.18 });
+        noise(0.32, { type: 'highpass', freq: 4800, vol: 0.035, delay: 0.16 });
+      } else {
+        for (let i = 0; i < 3; i++) {
+          tone(170 - i * 22, 0.16, { type: 'sine', vol: 0.05, to: 82 + i * 14, delay: 0.1 + i * 0.055 });
+        }
+        noise(0.25, { type: 'bandpass', freq: 500, to: 140, q: 2.1, vol: 0.055, delay: 0.12 });
+      }
+    }
+
+    function playDefeat(elite) {
+      if (!ok('kill', 38)) return;
+      // Armored grunt/collapse, then a bright reward chime.
+      tone(elite ? 152 : 214, 0.2, { type: 'sawtooth', vol: 0.056, to: elite ? 68 : 94, attack: 0.008 });
+      noise(0.12, { type: 'bandpass', freq: 650, to: 200, q: 1.15, vol: 0.055 });
+      clank(elite ? 620 : 520, elite ? 0.06 : 0.04, 0.01);
+      tone(elite ? 1046.5 : 880, 0.07, { type: 'triangle', vol: 0.085 });
+      tone(elite ? 1568 : 1318.5, 0.13, { type: 'triangle', vol: elite ? 0.09 : 0.075, delay: 0.055 });
+      if (elite) tone(2093, 0.16, { type: 'triangle', vol: 0.065, delay: 0.11 });
+    }
+
+    function playEggAlarm() {
+      if (!ok('eggStolen', 320)) return;
+      // Urgent two-tone dungeon klaxon: three rising/falling pulses.
+      for (let i = 0; i < 3; i++) {
+        const d = i * 0.17;
+        tone(932.3, 0.115, { type: 'triangle', vol: 0.095, delay: d, attack: 0.005 });
+        tone(466.2, 0.115, { type: 'sawtooth', vol: 0.045, delay: d, attack: 0.005 });
+        tone(622.3, 0.115, { type: 'triangle', vol: 0.08, delay: d + 0.085, attack: 0.005 });
+        tone(155.6, 0.15, { type: 'sawtooth', vol: 0.045, delay: d, to: 124.5 });
+      }
+      noise(0.42, { type: 'bandpass', freq: 1700, to: 1200, q: 1.3, vol: 0.03, delay: 0.02 });
+    }
+
     const api = {
       unlock,
       setMuted(v) {
@@ -179,10 +392,39 @@
         tone(150, 0.16, { type: 'square', vol: 0.035, to: 100, delay: 0.06 });
       },
       build(type) {
-        if (!ok('build', 60)) return;
-        const base = type === 'fire' ? 349.2 : type === 'ice' ? 440 : 329.6;
-        chord([base, base * 1.25, base * 1.5, base * 2], 0.065, { type: 'triangle', vol: 0.1, dur: 0.22 });
-        noise(0.3, { type: 'highpass', freq: 3000, vol: 0.045 });
+        if (!ok('build', 70)) return;
+        playRoar(type);
+      },
+      roar(type) {
+        if (!ok('roar', 90)) return;
+        playRoar(type);
+      },
+      coin(value, bigJingle) {
+        const force = !!bigJingle;
+        if (!ok(force ? 'coinBig' : 'coin', force ? 140 : 58)) return;
+        const big = force || (value || 0) >= 120;
+        const base = big ? 1567.98 : 1760;
+        const vol = big ? 0.1 : 0.075;
+        // Bright clinking gold: quick high partials and a tiny metallic scratch.
+        tone(base, 0.085, { type: 'triangle', vol, to: base * 1.004 });
+        tone(base * 2.02, 0.12, { type: 'sine', vol: vol * 0.62, delay: 0.01 });
+        tone(base * 1.335, 0.07, { type: 'sine', vol: vol * 0.35, delay: 0.018 });
+        noise(0.035, { type: 'highpass', freq: 6200, vol: 0.038 });
+        if (big) {
+          tone(base * 1.25, 0.1, { type: 'triangle', vol: vol * 0.85, delay: 0.075 });
+          tone(base * 1.5, 0.15, { type: 'sine', vol: vol * 0.62, delay: 0.15 });
+        }
+      },
+      enemyHit(heavy) {
+        if (!ok('enemyHit', 55)) return;
+        const v = heavy ? 1 : 0.72;
+        // Short armored thud + tiny grunt; throttled so splash hits never stack harshly.
+        noise(0.055, { type: 'bandpass', freq: heavy ? 430 : 760, to: 210, q: 1.1, vol: 0.075 * v });
+        tone(heavy ? 140 : 212, 0.085, { type: 'triangle', vol: 0.058 * v, to: heavy ? 82 : 126 });
+        clank(heavy ? 305 : 470, 0.03 * v, 0.008);
+      },
+      enemyDefeat(elite) {
+        playDefeat(elite);
       },
       upgrade() {
         if (!ok('upgrade', 60)) return;
@@ -254,17 +496,13 @@
         tone(190, 0.14, { type: 'sine', vol: 0.07, to: 85, delay: 0.01 });
       },
       kill(elite) {
-        if (!ok('kill', 38)) return;
-        tone(elite ? 1046.5 : 880, 0.07, { type: 'triangle', vol: 0.085 });
-        tone(elite ? 1568 : 1318.5, 0.13, { type: 'triangle', vol: elite ? 0.09 : 0.075, delay: 0.055 });
-        if (elite) tone(2093, 0.16, { type: 'triangle', vol: 0.065, delay: 0.11 });
-        clank(elite ? 620 : 520, elite ? 0.06 : 0.04, 0.01);
-        noise(0.09, { type: 'bandpass', freq: 520, to: 180, q: 0.7, vol: 0.05 });
+        playDefeat(elite);
+      },
+      eggAlarm() {
+        playEggAlarm();
       },
       eggStolen() {
-        if (!ok('eggStolen', 350)) return;
-        tone(587, 0.17, { type: 'sawtooth', vol: 0.07, to: 440 });
-        tone(440, 0.22, { type: 'sawtooth', vol: 0.075, to: 294, delay: 0.16 });
+        playEggAlarm();
       },
       eggLost() {
         if (!ok('eggLost', 400)) return;
