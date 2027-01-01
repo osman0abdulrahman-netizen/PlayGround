@@ -364,7 +364,7 @@
     e.waiting = false;
     e.dir = -1;
     e.angle = state.layout.posAt(state.layout.total).angle + Math.PI;
-    Sfx.eggStolen();
+    Sfx.eggAlarm ? Sfx.eggAlarm() : Sfx.eggStolen();
     state.dangerFlash = Math.min(1, state.dangerFlash + 0.6);
     state.shake = Math.min(0.6, state.shake + 0.22);
     const ename = L.ENEMY_TYPES[e.type].name;
@@ -435,7 +435,8 @@
     e.hp -= amount;
     if (kind === 'fire') e.hitFlash = Math.max(e.hitFlash, 0.16);
     else if (kind !== 'poison') e.hitFlash = Math.max(e.hitFlash, 0.05);
-    if (e.hp <= 0) killEnemy(e);
+    if (e.hp <= 0) { killEnemy(e); return; }
+    if (kind !== 'poison' && Sfx.enemyHit) Sfx.enemyHit(e.elite || e.boss);
   }
 
   function killEnemy(e) {
@@ -448,6 +449,7 @@
     state.gold += reward;
     state.goldEarned += reward;
     bumpGold();
+    if (Sfx.coin) Sfx.coin(reward);
     const boss = !!e.boss;
     addFloat(e.x, e.y - (boss ? 0.85 : 0.42), '+' + reward, '#ffd36c', boss ? 0.58 : e.elite ? 0.42 : 0.33, boss ? 1.3 : 0.85);
     const typeColors = { warrior: '#e8c27a', archer: '#9fe3a8', mage: '#c5a4ff', crusader: '#bcd7ff', templar: '#ffb07a', blackguard: '#b28cff', boss: '#ffb347' };
@@ -467,6 +469,7 @@
     state.shake = Math.min(boss ? 0.8 : 0.4, state.shake + (boss ? 0.45 : e.elite ? 0.16 : 0.03));
     Sfx.explosion(boss ? 1.7 : e.elite ? 0.95 : 0.5, boss ? 'fire' : e.elite ? 'fire' : 'death');
     if (boss && Sfx.bossDown) Sfx.bossDown();
+    else if (Sfx.enemyDefeat) Sfx.enemyDefeat(e.elite);
     else Sfx.kill(e.elite);
   }
 
@@ -547,6 +550,7 @@
     fxStars(t.x, t.y - 0.1, '#ffd36c', 5, 1.0, 0.5);
     removeTower(t);
     Sfx.sell();
+    if (Sfx.coin) Sfx.coin(refund, true);
     state.selectedTower = null;
     el.towerPanel.hidden = true;
     syncHud(true);
@@ -810,6 +814,7 @@
     state.gold += bonus;
     state.goldEarned += bonus;
     bumpGold();
+    if (Sfx.coin) Sfx.coin(bonus, true);
     addFloat(state.layout.nest.x - 0.1, state.layout.nest.y - 1.35, 'Wave clear +' + bonus, '#ffe08a', 0.36, 1.35);
     showBanner('Wave ' + cleared + ' survived', 'The lair holds', 'victory', 1800);
     Sfx.waveClear();
@@ -1487,9 +1492,9 @@
   function updateSoundButton() {
     const muted = Sfx.isMuted();
     el.soundBtn.classList.toggle('muted', muted);
-    el.soundBtn.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+    el.soundBtn.setAttribute('aria-label', muted ? 'Unmute music and sound' : 'Mute music and sound');
     el.soundBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
-    el.soundBtn.title = muted ? 'Sound off (M)' : 'Sound on (M)';
+    el.soundBtn.title = muted ? 'Music & sound off (M)' : 'Music & sound on (M)';
   }
 
   function bindEvents() {
