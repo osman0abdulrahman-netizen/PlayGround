@@ -7,6 +7,7 @@
   const Units = global.Units;
   const Sfx = global.Sfx;
   const Art = global.Art;
+  const Skills = global.Skills;
   const $ = (id) => document.getElementById(id);
 
   const TAU = Math.PI * 2;
@@ -18,6 +19,7 @@
     layoutKey: null, layout: null, board: null,
     tile: 48, ox: 0, oy: 0, boardW: 0, boardH: 0, cssW: 1, cssH: 1, dpr: 1,
     time: 0, gold: L.STARTING_GOLD, goldEarned: 0, kills: 0, wavesCleared: 0, eggsLost: 0,
+    legacyEarned: 0, legacyBanked: false,
     wave: 1, waveActive: false, schedule: [], waveTotal: 0, waveResolved: 0, spawnIndex: 0, waveElapsed: 0,
     enemies: [], towers: [], towerByCell: new Map(), projectiles: [], particles: [], floats: [], eggs: [],
     buildType: null, selectedTower: null, hoverCell: null,
@@ -114,6 +116,29 @@
     el.speedLabel = $('speed-label');
     el.pauseBtn = $('pause-btn');
     el.soundBtn = $('sound-btn');
+    el.skillsBtn = $('skills-btn');
+    el.introSkillsBtn = $('intro-skills-btn');
+    el.pauseSkillsBtn = $('pause-skills-btn');
+    el.resultSkillsBtn = $('result-skills-btn');
+    el.resultLegacy = $('result-legacy');
+    el.skillsOverlay = $('skills-overlay');
+    el.skillsClose = $('skills-close');
+    el.skillsLegacyGold = $('skills-legacy-gold');
+    el.skillsWallet = el.skillsLegacyGold ? el.skillsLegacyGold.closest('.skills-wallet') : null;
+    el.skillGrid = $('skill-grid');
+    el.skillTiles = Array.from(document.querySelectorAll('.skill-tile'));
+    el.skillDetail = $('skill-detail');
+    el.skillDetailIcon = $('skill-detail-icon');
+    el.skillDetailKicker = $('skill-detail-kicker');
+    el.skillDetailName = $('skill-detail-name');
+    el.skillDetailDesc = $('skill-detail-desc');
+    el.skillCurrentStats = $('skill-current-stats');
+    el.skillNextStats = $('skill-next-stats');
+    el.skillNextCard = $('skill-next-card');
+    el.skillUpgradeBtn = $('skill-upgrade-btn');
+    el.skillUpgradeLabel = $('skill-upgrade-label');
+    el.skillUpgradeCost = $('skill-upgrade-cost');
+    el.skillUpgradeNote = $('skill-upgrade-note');
   }
 
   /* ------------------------------------------------------------------ */
@@ -196,8 +221,9 @@
     state.phase = phase;
     state.paused = false;
     state.speed = 1;
-    state.gold = L.STARTING_GOLD;
+    state.gold = Skills ? Skills.getStartingGold() : L.STARTING_GOLD;
     state.goldEarned = 0; state.kills = 0; state.wavesCleared = 0; state.eggsLost = 0;
+    state.legacyEarned = 0; state.legacyBanked = false;
     state.wave = 1; state.waveActive = false; state.schedule = [];
     state.waveTotal = 0; state.waveResolved = 0; state.spawnIndex = 0; state.waveElapsed = 0;
     state.enemies = []; state.towers = []; state.towerByCell = new Map();
@@ -486,7 +512,38 @@
   /* ------------------------------------------------------------------ */
   /* Towers                                                              */
   /* ------------------------------------------------------------------ */
-  const towerStats = (t) => TT[t.type].levels[t.level - 1];
+  let statsCache = new Map();
+  let statsCacheVersion = -1;
+  function towerStats(t) {
+    const base = TT[t.type].levels[t.level - 1];
+    if (!Skills) return base;
+    const version = Skills.version;
+    if (version !== statsCacheVersion) { statsCache = new Map(); statsCacheVersion = version; }
+    const key = t.type + ':' + t.level;
+    const cached = statsCache.get(key);
+    if (cached) return cached;
+    const fx = Skills.getEffects();
+    let scaled;
+    if (t.type === 'fire') {
+      scaled = Object.assign({}, base, {
+        dmg: Math.round(base.dmg * fx.fireDmg),
+        splash: Math.round(base.splash * fx.fireSplash * 100) / 100
+      });
+    } else if (t.type === 'ice') {
+      scaled = Object.assign({}, base, {
+        slow: Math.min(0.9, Math.round(base.slow * fx.iceSlow * 1000) / 1000),
+        slowDur: Math.round(base.slowDur * fx.iceDuration * 100) / 100
+      });
+    } else {
+      scaled = Object.assign({}, base, {
+        dmg: Math.round(base.dmg * fx.poisonDmg),
+        dps: Math.round(base.dps * fx.poisonDmg * 10) / 10,
+        cd: Math.round((base.cd / fx.poisonRate) * 1000) / 1000
+      });
+    }
+    statsCache.set(key, scaled);
+    return scaled;
+  }
   const towerAt = (c, r) => state.towerByCell.get(cellKey(c, r)) || null;
 
   function placeTower(cell, type) {
@@ -951,6 +1008,10 @@
     state.paused = false;
     state.buildType = null;
     deselectTower();
+    if (!state.legacyBanked) {
+      state.legacyBanked = true;
+      state.legacyEarned = Skills ? Skills.addBattleGold(state.goldEarned) : 0;
+    }
     state.projectiles.length = 0;
     clearTimeout(state.overTimer);
     if (won) {
@@ -980,6 +1041,8 @@
     el.resultKills.textContent = String(state.kills);
     el.resultGold.textContent = String(Math.round(state.goldEarned));
     el.resultEggs.textContent = (state.eggs.length - state.eggsLost) + ' / ' + state.eggs.length;
+    if (el.resultLegacy) el.resultLegacy.textContent = '+' + (state.legacyEarned || 0);
+    renderSkills();
     el.resultOverlay.hidden = false;
     if (el.resultBtn && el.resultBtn.focus) el.resultBtn.focus({ preventScroll: true });
   }
@@ -1497,6 +1560,160 @@
     el.soundBtn.title = muted ? 'Music & sound off (M)' : 'Music & sound on (M)';
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Skills & Upgrades                                                   */
+  /* ------------------------------------------------------------------ */
+  const skillsUi = { open: false, selected: 'startingGold', fromPause: false };
+
+  function pctText(value) {
+    const n = Math.round(value * 10) / 10;
+    return (n > 0 ? '+' : '') + n + '%';
+  }
+
+  function skillStatRows(key, stats) {
+    if (key === 'startingGold') return [['Starting gold', String(stats.gold)]];
+    if (key === 'fireMastery') return [
+      ['Fireball damage', pctText(stats.damagePct)],
+      ['Splash radius', pctText(stats.splashPct)]
+    ];
+    if (key === 'iceMastery') return [
+      ['Slow strength', pctText(stats.slowPct)],
+      ['Freeze duration', pctText(stats.durationPct)]
+    ];
+    return [
+      ['Poison damage', pctText(stats.damagePct)],
+      ['Attack speed', pctText(stats.ratePct)]
+    ];
+  }
+
+  function setSkillRows(container, rows) {
+    if (!container) return;
+    let html = '';
+    for (const row of rows) {
+      html += '<div class="skill-stat-row"><span>' + row[0] + '</span><strong>' + row[1] + '</strong></div>';
+    }
+    container.innerHTML = html;
+  }
+
+  function renderSkills() {
+    if (!Skills || !el.skillsOverlay) return;
+    const legacy = Skills.getLegacy();
+    if (el.skillsLegacyGold) el.skillsLegacyGold.textContent = String(legacy);
+    const selected = Skills.DEFS[skillsUi.selected] ? skillsUi.selected : 'startingGold';
+    skillsUi.selected = selected;
+
+    let selectedTile = null;
+    for (const tile of el.skillTiles) {
+      const key = tile.dataset.skill;
+      const level = Skills.getLevel(key);
+      const active = key === selected;
+      if (active) selectedTile = tile;
+      tile.classList.toggle('selected', active);
+      tile.setAttribute('aria-selected', active ? 'true' : 'false');
+      tile.setAttribute('aria-label', Skills.DEFS[key].name + ', level ' + level + ' of ' + Skills.MAX_LEVEL);
+      const lvlEl = tile.querySelector('.skill-tile-level');
+      if (lvlEl) lvlEl.textContent = level + ' / ' + Skills.MAX_LEVEL;
+      const bar = tile.querySelector('.skill-progress i');
+      if (bar) bar.style.setProperty('--pct', Math.round((level / Skills.MAX_LEVEL) * 100) + '%');
+    }
+
+    const def = Skills.DEFS[selected];
+    const level = Skills.getLevel(selected);
+    const maxed = level >= Skills.MAX_LEVEL;
+    const current = Skills.getStats(selected, level);
+    const next = maxed ? current : Skills.getStats(selected, level + 1);
+
+    if (el.skillDetail) el.skillDetail.dataset.skill = selected;
+    if (el.skillDetailIcon && selectedTile) {
+      const icon = selectedTile.querySelector('.skill-tile-icon');
+      if (icon) el.skillDetailIcon.innerHTML = icon.innerHTML;
+    }
+    if (el.skillDetailKicker) {
+      el.skillDetailKicker.textContent = maxed ? 'Mastered · Level ' + level + ' / ' + Skills.MAX_LEVEL : 'Level ' + level + ' of ' + Skills.MAX_LEVEL;
+    }
+    if (el.skillDetailName) el.skillDetailName.textContent = def.name;
+    if (el.skillDetailDesc) el.skillDetailDesc.textContent = def.desc;
+    setSkillRows(el.skillCurrentStats, skillStatRows(selected, current));
+    if (maxed) {
+      if (el.skillNextCard) el.skillNextCard.classList.add('maxed');
+      setSkillRows(el.skillNextStats, [['Status', 'Maxed']]);
+    } else {
+      if (el.skillNextCard) el.skillNextCard.classList.remove('maxed');
+      setSkillRows(el.skillNextStats, skillStatRows(selected, next));
+    }
+
+    const cost = Skills.getCost(selected);
+    const note = el.skillUpgradeNote;
+    if (maxed || cost == null) {
+      el.skillUpgradeBtn.disabled = true;
+      el.skillUpgradeLabel.textContent = 'Fully Mastered';
+      el.skillUpgradeCost.innerHTML = '';
+      if (note) {
+        note.textContent = selected === 'startingGold'
+          ? 'The vault of the ancients lies open before every run.'
+          : 'This dragon mastery has reached its peak.';
+        note.className = 'skill-upgrade-note ok';
+      }
+    } else {
+      const affordable = legacy >= cost;
+      el.skillUpgradeBtn.disabled = !affordable;
+      el.skillUpgradeLabel.textContent = 'Upgrade';
+      el.skillUpgradeCost.innerHTML = COIN_HTML + '<span>' + cost + '</span>';
+      if (note) {
+        if (affordable) {
+          note.textContent = selected === 'startingGold'
+            ? 'Starting Gold applies to your next run.'
+            : 'Mastery applies immediately to your dragons.';
+          note.className = 'skill-upgrade-note';
+        } else {
+          note.textContent = 'Need ' + (cost - legacy) + ' more Legacy Gold.';
+          note.className = 'skill-upgrade-note warn';
+        }
+      }
+    }
+  }
+
+  function openSkills() {
+    if (!Skills || !el.skillsOverlay || skillsUi.open) return;
+    Sfx.unlock();
+    Sfx.click();
+    skillsUi.open = true;
+    skillsUi.fromPause = state.phase === 'playing' && state.paused;
+    if (state.phase === 'playing' && !state.paused) setPaused(true);
+    renderSkills();
+    el.skillsOverlay.hidden = false;
+    if (el.skillsClose && el.skillsClose.focus) el.skillsClose.focus({ preventScroll: true });
+  }
+
+  function closeSkills() {
+    if (!skillsUi.open) return;
+    skillsUi.open = false;
+    el.skillsOverlay.hidden = true;
+    Sfx.click();
+    if (state.phase === 'playing' && state.paused && !skillsUi.fromPause) {
+      setPaused(false);
+    } else if (state.phase === 'playing' && state.paused && el.pauseSkillsBtn) {
+      el.pauseSkillsBtn.focus({ preventScroll: true });
+    }
+  }
+
+  function upgradeSkill(key) {
+    if (!Skills) return { ok: false, reason: 'missing' };
+    const result = Skills.upgrade(key);
+    if (result.ok) {
+      Sfx.upgrade();
+      if (el.skillsWallet) {
+        el.skillsWallet.classList.remove('bump');
+        void el.skillsWallet.offsetWidth;
+        el.skillsWallet.classList.add('bump');
+      }
+    } else {
+      Sfx.error();
+    }
+    renderSkills();
+    return result;
+  }
+
   function bindEvents() {
     canvas.addEventListener('pointerdown', (ev) => {
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
@@ -1549,6 +1766,32 @@
       if (!next) Sfx.click();
     });
 
+    if (el.skillsBtn) el.skillsBtn.addEventListener('click', openSkills);
+    if (el.introSkillsBtn) el.introSkillsBtn.addEventListener('click', openSkills);
+    if (el.pauseSkillsBtn) el.pauseSkillsBtn.addEventListener('click', openSkills);
+    if (el.resultSkillsBtn) el.resultSkillsBtn.addEventListener('click', openSkills);
+    if (el.skillsClose) el.skillsClose.addEventListener('click', closeSkills);
+    if (el.skillsOverlay) {
+      el.skillsOverlay.addEventListener('click', (ev) => {
+        if (ev.target === el.skillsOverlay) closeSkills();
+      });
+    }
+    for (const tile of el.skillTiles) {
+      tile.addEventListener('click', () => {
+        if (skillsUi.selected === tile.dataset.skill) return;
+        skillsUi.selected = tile.dataset.skill;
+        Sfx.unlock();
+        Sfx.select();
+        renderSkills();
+      });
+    }
+    if (el.skillUpgradeBtn) {
+      el.skillUpgradeBtn.addEventListener('click', () => {
+        Sfx.unlock();
+        upgradeSkill(skillsUi.selected);
+      });
+    }
+
     el.tpClose.addEventListener('click', () => {
       deselectTower();
       Sfx.click();
@@ -1578,11 +1821,17 @@
     window.addEventListener('keydown', (ev) => {
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const key = ev.key;
+      if (skillsUi.open) {
+        if (key === 'Escape' || key === 's' || key === 'S') { ev.preventDefault(); closeSkills(); }
+        return;
+      }
       if (state.phase === 'menu') {
+        if (key === 's' || key === 'S') { ev.preventDefault(); openSkills(); return; }
         if (key === 'Enter' || key === ' ') { ev.preventDefault(); el.startBtn.click(); }
         return;
       }
       if (state.phase === 'won' || state.phase === 'lost') {
+        if (key === 's' || key === 'S') { ev.preventDefault(); openSkills(); return; }
         if ((key === 'Enter' || key === ' ') && !el.resultOverlay.hidden) { ev.preventDefault(); el.resultBtn.click(); }
         return;
       }
@@ -1600,6 +1849,9 @@
         el.speedBtn.click();
       } else if (k === 'm') {
         el.soundBtn.click();
+      } else if (k === 's') {
+        ev.preventDefault();
+        openSkills();
       } else if (k === '1' || k === '2' || k === '3') {
         if (!state.paused) toggleBuild(L.TOWER_ORDER[Number(k) - 1]);
       } else if (k === 'enter' || k === ' ') {
@@ -1655,6 +1907,7 @@
     buildCards();
     bindEvents();
     updateSoundButton();
+    renderSkills();
     state.booted = true;
     lastFrame = performance.now();
     handleResize();
@@ -1669,6 +1922,7 @@
     state,
     startRun, startWave, placeTower, upgradeSelected, sellSelected, selectTower, deselectTower, toggleBuild,
     setPaused, showResult, startWaveDebug: startWave,
+    openSkills, closeSkills, renderSkills, upgradeSkill, skillsUi, towerStats,
     simulateTick(dt) { simulate(dt || 1 / 60, state.phase === 'playing' && !state.paused); },
     syncHud() { syncHud(true); }
   };
