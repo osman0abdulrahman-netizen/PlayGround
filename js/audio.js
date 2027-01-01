@@ -474,6 +474,29 @@
           tone(190 - i * 25, 0.08, { type: 'sine', vol: 0.04, to: 115 + i * 12, delay: 0.06 + i * 0.04 });
         }
       },
+      // --- active dragon spells ---
+      meteorCast() {
+        if (!ok('meteorCast', 600)) return;
+        // distant heavenly rumble followed by falling whistles
+        tone(68, 1.0, { type: 'sawtooth', vol: 0.11, to: 34, attack: 0.16 });
+        tone(102, 0.82, { type: 'triangle', vol: 0.08, to: 48, attack: 0.14, delay: 0.05 });
+        noise(1.15, { type: 'lowpass', freq: 780, to: 130, q: 0.7, vol: 0.16, attack: 0.2 });
+        for (let i = 0; i < 5; i++) {
+          noise(0.22, { type: 'bandpass', freq: 1500 - i * 140, to: 380, q: 1.4, vol: 0.05, delay: 0.14 + i * 0.11 });
+          tone(620 - i * 70, 0.18, { type: 'triangle', vol: 0.028, to: 170, delay: 0.16 + i * 0.12 });
+        }
+      },
+      frostNova() {
+        if (!ok('frostNova', 500)) return;
+        // deep freeze boom, glassy eruption and falling ice chimes
+        blast(0.95, 'ice', 0);
+        tone(122, 0.62, { type: 'sine', vol: 0.17, to: 46, attack: 0.008 });
+        noise(0.85, { type: 'highpass', freq: 2400, to: 5600, vol: 0.085, attack: 0.025 });
+        chord([1046.5, 1318.5, 1568, 2093], 0.055, { type: 'triangle', vol: 0.055, dur: 0.48, delay: 0.04 });
+        for (let i = 0; i < 5; i++) {
+          tone(2450 + i * 280, 0.22, { type: 'sine', vol: 0.03, to: 1180, delay: 0.09 + i * 0.05 });
+        }
+      },
       // --- impacts and explosions ---
       explosion(strength, kind) {
         explosionNow('explosion:' + (kind || 'fire'), strength, kind || 'fire');
