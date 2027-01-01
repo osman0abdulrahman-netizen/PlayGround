@@ -95,6 +95,67 @@
       notes.forEach((f, i) => tone(f, opts.dur || 0.16, Object.assign({}, opts, { delay: i * step })));
     }
 
+    function clank(base, vol, delay) {
+      const b = base || 520;
+      tone(b, 0.09, { type: 'triangle', vol: (vol || 0.06), delay: delay || 0, to: b * 0.82 });
+      tone(b * 1.51, 0.12, { type: 'square', vol: (vol || 0.06) * 0.32, delay: (delay || 0) + 0.004, to: b * 1.3 });
+      tone(b * 2.37, 0.07, { type: 'sine', vol: (vol || 0.06) * 0.55, delay: (delay || 0) + 0.008 });
+      noise(0.06, { type: 'highpass', freq: 4200, q: 0.7, vol: (vol || 0.06) * 0.45, delay: (delay || 0) + 0.003 });
+    }
+
+    // Shared explosion body: sub boom, pressure wave, crackle and debris.
+    function blast(strength, kind, delay) {
+      const st = Math.max(0.25, strength || 1);
+      const d = delay || 0;
+      const isIce = kind === 'ice';
+      const isPoison = kind === 'poison';
+      const isDeath = kind === 'death' || kind === 'dark';
+      // low pressure boom
+      tone(isIce ? 190 : 86, 0.42 * st + 0.12, { type: 'sine', vol: 0.22 * st, to: isIce ? 70 : 30, delay: d, attack: 0.004 });
+      tone(isIce ? 420 : 132, 0.24 * st + 0.06, { type: 'triangle', vol: 0.1 * st, to: isIce ? 160 : 46, delay: d + 0.008 });
+      // main body noise sweep
+      noise(0.34 * st + 0.1, {
+        type: isIce ? 'highpass' : 'lowpass',
+        freq: isIce ? 5200 : 1900,
+        to: isIce ? 1500 : 150,
+        q: isIce ? 0.8 : 0.7,
+        vol: (isIce ? 0.1 : 0.2) * st,
+        delay: d
+      });
+      // initial crack / crunch transient
+      noise(0.09, { type: 'bandpass', freq: isIce ? 2800 : 1250, to: 420, q: 1.1, vol: 0.12 * st, delay: d });
+      if (isIce) {
+        // twinkling shards flying apart
+        for (let i = 0; i < 4; i++) {
+          tone(1500 + i * 370 + Math.random() * 300, 0.14, {
+            type: 'triangle', vol: 0.045 * st, to: 900 + i * 180, delay: d + 0.015 + i * 0.035
+          });
+        }
+        noise(0.28, { type: 'highpass', freq: 5600, vol: 0.035 * st, delay: d + 0.03 });
+      } else if (isPoison) {
+        // bubbling hiss and wet pops
+        noise(0.32, { type: 'bandpass', freq: 520, to: 180, q: 1.8, vol: 0.075 * st, delay: d + 0.015 });
+        for (let i = 0; i < 4; i++) {
+          tone(240 - i * 28, 0.11, { type: 'sine', vol: 0.055 * st, to: 90 + i * 12, delay: d + 0.03 + i * 0.045 });
+        }
+      } else {
+        // fire / death debris crackle
+        const sparks = isDeath ? 4 : 6;
+        for (let i = 0; i < sparks; i++) {
+          noise(0.05, {
+            type: 'bandpass', freq: 1300 + Math.random() * 2200, q: 1.2,
+            vol: 0.05 * st, delay: d + 0.04 + i * 0.032 + Math.random() * 0.02
+          });
+        }
+        if (isDeath) clank(460 + Math.random() * 160, 0.045 * st, d + 0.04);
+      }
+    }
+
+    function explosionNow(key, strength, kind) {
+      if (!ok(key, 55)) return;
+      blast(strength, kind, 0);
+    }
+
     const api = {
       unlock,
       setMuted(v) {
@@ -133,42 +194,72 @@
         tone(988, 0.09, { type: 'triangle', vol: 0.09 });
         tone(740, 0.12, { type: 'triangle', vol: 0.08, delay: 0.07 });
       },
+      // --- dragon attacks: each element has a distinct layered signature ---
+      attack(type) {
+        if (type === 'fire') this.shootFire();
+        else if (type === 'ice') this.shootIce();
+        else this.shootPoison();
+      },
       shootFire() {
-        if (!ok('shootFire', 55)) return;
-        noise(0.2, { type: 'bandpass', freq: 820, to: 180, q: 0.7, vol: 0.16 });
-        tone(160, 0.2, { type: 'sine', vol: 0.15, to: 55 });
+        if (!ok('shootFire', 50)) return;
+        // ignited exhale: sharp whoosh, rolling flame body, deep thump and ember crackle
+        noise(0.26, { type: 'bandpass', freq: 1500, to: 260, q: 0.6, vol: 0.2, attack: 0.004 });
+        noise(0.2, { type: 'lowpass', freq: 700, to: 140, vol: 0.12, delay: 0.02 });
+        tone(190, 0.24, { type: 'sine', vol: 0.17, to: 48 });
+        tone(88, 0.2, { type: 'triangle', vol: 0.1, to: 42, delay: 0.015 });
+        for (let i = 0; i < 3; i++) {
+          noise(0.045, { type: 'highpass', freq: 3400 + i * 700, vol: 0.035, delay: 0.04 + i * 0.035 });
+        }
       },
       shootIce() {
-        if (!ok('shootIce', 55)) return;
-        tone(1700, 0.11, { type: 'triangle', vol: 0.06, to: 950 });
-        tone(2500, 0.06, { type: 'sine', vol: 0.035, to: 2000, delay: 0.02 });
-        noise(0.08, { type: 'highpass', freq: 3500, vol: 0.035 });
+        if (!ok('shootIce', 50)) return;
+        // crystalline launch: airy hiss, glassy chime cluster and falling shard tail
+        noise(0.2, { type: 'highpass', freq: 2600, to: 5600, vol: 0.075, attack: 0.004 });
+        tone(2050, 0.13, { type: 'triangle', vol: 0.075, to: 1120 });
+        tone(2860, 0.1, { type: 'sine', vol: 0.045, to: 2040, delay: 0.018 });
+        tone(1520, 0.16, { type: 'triangle', vol: 0.05, to: 860, delay: 0.035 });
+        noise(0.12, { type: 'bandpass', freq: 4200, to: 2300, q: 2.4, vol: 0.05, delay: 0.03 });
+        clank(1180, 0.026, 0.01);
       },
       shootPoison() {
-        if (!ok('shootPoison', 70)) return;
-        tone(125, 0.15, { type: 'square', vol: 0.05, to: 72 });
-        noise(0.14, { type: 'bandpass', freq: 380, to: 220, q: 1.3, vol: 0.09 });
+        if (!ok('shootPoison', 65)) return;
+        // wet venom spit: guttural burst, bubbling gurgle and acidic hiss
+        tone(140, 0.17, { type: 'square', vol: 0.065, to: 62 });
+        tone(235, 0.12, { type: 'sine', vol: 0.055, to: 105, delay: 0.03 });
+        noise(0.22, { type: 'bandpass', freq: 620, to: 180, q: 1.6, vol: 0.13, attack: 0.005 });
+        noise(0.16, { type: 'highpass', freq: 2300, vol: 0.035, delay: 0.045 });
+        for (let i = 0; i < 2; i++) {
+          tone(190 - i * 25, 0.08, { type: 'sine', vol: 0.04, to: 115 + i * 12, delay: 0.06 + i * 0.04 });
+        }
+      },
+      // --- impacts and explosions ---
+      explosion(strength, kind) {
+        explosionNow('explosion:' + (kind || 'fire'), strength, kind || 'fire');
       },
       hitFire() {
         if (!ok('hitFire', 45)) return;
-        noise(0.28, { type: 'lowpass', freq: 1100, to: 110, vol: 0.24 });
-        tone(95, 0.26, { type: 'sine', vol: 0.22, to: 38 });
+        blast(1.05, 'fire', 0);
+        // extra bright air crack
+        noise(0.12, { type: 'highpass', freq: 3600, vol: 0.06, delay: 0.01 });
+        tone(260, 0.16, { type: 'triangle', vol: 0.08, to: 70, delay: 0.006 });
       },
       hitIce() {
         if (!ok('hitIce', 45)) return;
-        tone(1900, 0.08, { type: 'triangle', vol: 0.055, to: 1300 });
-        noise(0.09, { type: 'highpass', freq: 2800, vol: 0.045 });
+        blast(0.62, 'ice', 0);
+        tone(2300, 0.1, { type: 'sine', vol: 0.045, to: 1250, delay: 0.02 });
       },
       hitPoison() {
-        if (!ok('hitPoison', 70)) return;
-        tone(170, 0.14, { type: 'sine', vol: 0.07, to: 85 });
-        noise(0.12, { type: 'bandpass', freq: 420, q: 2, vol: 0.05 });
+        if (!ok('hitPoison', 65)) return;
+        blast(0.62, 'poison', 0);
+        tone(190, 0.14, { type: 'sine', vol: 0.07, to: 85, delay: 0.01 });
       },
-      kill() {
+      kill(elite) {
         if (!ok('kill', 38)) return;
-        tone(880, 0.07, { type: 'triangle', vol: 0.085 });
-        tone(1318.5, 0.12, { type: 'triangle', vol: 0.075, delay: 0.055 });
-        noise(0.09, { type: 'bandpass', freq: 520, to: 180, q: 0.7, vol: 0.055 });
+        tone(elite ? 1046.5 : 880, 0.07, { type: 'triangle', vol: 0.085 });
+        tone(elite ? 1568 : 1318.5, 0.13, { type: 'triangle', vol: elite ? 0.09 : 0.075, delay: 0.055 });
+        if (elite) tone(2093, 0.16, { type: 'triangle', vol: 0.065, delay: 0.11 });
+        clank(elite ? 620 : 520, elite ? 0.06 : 0.04, 0.01);
+        noise(0.09, { type: 'bandpass', freq: 520, to: 180, q: 0.7, vol: 0.05 });
       },
       eggStolen() {
         if (!ok('eggStolen', 350)) return;
@@ -177,9 +268,10 @@
       },
       eggLost() {
         if (!ok('eggLost', 400)) return;
-        tone(120, 0.65, { type: 'sine', vol: 0.3, to: 42 });
+        blast(1.3, 'dark', 0);
+        tone(120, 0.65, { type: 'sine', vol: 0.28, to: 42 });
         tone(170, 0.5, { type: 'sawtooth', vol: 0.08, to: 60, delay: 0.05 });
-        noise(0.55, { type: 'lowpass', freq: 620, to: 80, vol: 0.2 });
+        noise(0.55, { type: 'lowpass', freq: 620, to: 80, vol: 0.2, delay: 0.03 });
         tone(660, 0.22, { type: 'sawtooth', vol: 0.06, to: 440, delay: 0.1 });
         tone(440, 0.3, { type: 'sawtooth', vol: 0.06, to: 330, delay: 0.32 });
       },

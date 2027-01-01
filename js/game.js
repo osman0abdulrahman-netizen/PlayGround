@@ -440,8 +440,13 @@
     const color = e.type === 'warrior' ? '#e8c27a' : e.type === 'archer' ? '#9fe3a8' : '#c5a4ff';
     fxSmoke(e.x, e.y - 0.05, color, e.elite ? 0.32 : 0.22, e.elite ? 7 : 4, 0.8, 0.5);
     fxStars(e.x, e.y - 0.1, e.elite ? '#ffd36c' : color, e.elite ? 9 : 4, 1.3, 0.55);
+    if (e.elite) {
+      fxRing(e.x, e.y - 0.05, '#ffd36c', 0.2, 0.36, 0.06);
+      fxEmbers(e.x, e.y - 0.05, '#ffb35c', 7, 2.0, 0.45);
+    }
     state.shake = Math.min(0.4, state.shake + (e.elite ? 0.16 : 0.03));
-    Sfx.kill();
+    Sfx.explosion(e.elite ? 0.95 : 0.5, e.elite ? 'fire' : 'death');
+    Sfx.kill(e.elite);
   }
 
   function cleanupEnemies() {
