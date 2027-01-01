@@ -35,7 +35,13 @@
           </svg>
         </span>
         <div class="brand-text">
-          <h1>Lair Defense</h1>
+          <div class="brand-title-row">
+            <h1>Lair Defense</h1>
+            <span class="level-chip" id="hud-level" title="Current level">
+              <b id="hud-level-code">Lv. 1-1</b>
+              <em id="hud-level-name">Ashen Antechamber</em>
+            </span>
+          </div>
           <span>Dungeon of Three Eggs</span>
         </div>
       </div>
@@ -79,6 +85,9 @@
       </div>
 
       <div class="hud-actions" role="group" aria-label="Game controls">
+        <button id="map-btn" class="icon-btn map-btn" type="button" aria-label="Level Map" title="Level Map (L)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.2 8.6 4l6.8 2.2 5.1-2.2v13.6L15.4 20l-6.8-2.2-5.1 2.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 4v13.8M15.4 6.2V20" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="11.2" r="1.7" fill="currentColor"/></svg>
+        </button>
         <button id="skills-btn" class="icon-btn skills-btn" type="button" aria-label="Skills and Upgrades" title="Skills &amp; Upgrades (S)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11.5A2.5 2.5 0 0 1 19 7v11.5H6.8A1.8 1.8 0 0 1 5 16.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 16.8c0-1.1.9-1.8 2-1.8h12M8 7.2h7M8 10.2h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           <span>Skills</span>
@@ -259,6 +268,7 @@
         <div class="pause-actions">
           <button id="resume-btn" class="btn-primary" type="button">Resume</button>
           <button id="pause-skills-btn" class="btn btn-ghost" type="button">Skills &amp; Upgrades</button>
+          <button id="pause-map-btn" class="btn btn-ghost" type="button">Level Map</button>
           <button id="restart-btn" class="btn btn-ghost" type="button">Restart Run</button>
         </div>
       </div>
@@ -278,9 +288,39 @@
           <div><span>Eggs saved</span><strong id="result-eggs">3 / 3</strong></div>
         </div>
         <div class="result-legacy"><span>Legacy Gold earned</span><strong id="result-legacy">+0</strong></div>
+        <p class="result-unlock" id="result-unlock" hidden></p>
         <div class="result-actions">
           <button id="result-btn" class="btn-primary" type="button">Play Again</button>
-          <button id="result-skills-btn" class="btn btn-ghost result-skills-btn" type="button">Skills &amp; Upgrades</button>
+          <div class="result-secondary">
+            <button id="result-map-btn" class="btn btn-ghost result-map-btn" type="button">Level Map</button>
+            <button id="result-skills-btn" class="btn btn-ghost result-skills-btn" type="button">Skills &amp; Upgrades</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ LEVEL MAP OVERLAY ============ -->
+    <div id="map-overlay" class="overlay map-overlay" role="dialog" aria-modal="true" aria-labelledby="map-title" hidden>
+      <div class="map-book">
+        <header class="map-head">
+          <span class="map-compass" aria-hidden="true">
+            <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="2.2" opacity=".55"/><circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".35" stroke-dasharray="3 4"/><path d="M32 8 38 28 32 24 26 28z" fill="#ffd36c"/><path d="M32 56 26 36 32 40 38 36z" fill="currentColor" opacity=".5"/><path d="M8 32 28 26 24 32 28 38zM56 32 36 26 40 32 36 38z" fill="currentColor" opacity=".32"/><circle cx="32" cy="32" r="3" fill="#fff1c4"/></svg>
+          </span>
+          <div class="map-title-wrap">
+            <p class="map-kicker">Campaign Map</p>
+            <h2 id="map-title">The Three Worlds</h2>
+            <p class="map-sub">Choose a dungeon to defend. Every victory unlocks the next level.</p>
+          </div>
+          <div class="map-progress" aria-label="Campaign progress">
+            <span>Levels cleared</span>
+            <strong id="map-progress-count">0 / 6</strong>
+          </div>
+          <button id="map-close" class="skills-close map-close" type="button" aria-label="Close Level Map">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="map-body">
+          <div class="map-worlds" id="map-worlds"></div>
         </div>
       </div>
     </div>
@@ -390,6 +430,7 @@
   </div>
 
   <script src="js/config.js"></script>
+  <script src="js/progress.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/skills.js"></script>
   <script src="js/art.js"></script>

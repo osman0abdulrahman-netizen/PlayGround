@@ -153,29 +153,169 @@
     ]}
   ];
 
+  /* ---------- Worlds & levels ---------- */
+
+  const WORLDS = [
+    {
+      id: 'stone', index: 1, roman: 'I', name: 'Dark Stone Dungeon', theme: 'stone',
+      accent: '#b59cff', tagline: 'Winding stone corridors beneath the old keep.',
+      blurb: 'Ancient mortar, guttering braziers and paths that coil through the dark.'
+    },
+    {
+      id: 'ice', index: 2, roman: 'II', name: 'Frozen Ice Cavern', theme: 'ice',
+      accent: '#7fe4ff', tagline: 'Glowing blue crystals and snowbound caverns.',
+      blurb: 'Ice-slick stone, drifting snow and crystal light sharp enough to cut.'
+    },
+    {
+      id: 'lava', index: 3, roman: 'III', name: 'Volcanic Lava Lair', theme: 'lava',
+      accent: '#ff9a52', tagline: 'Molten rivers and branching enemy routes.',
+      blurb: 'Shattered basalt split by glowing rivers — and more than one way in.'
+    }
+  ];
+
+  const LEVELS = [
+    { id: '1-1', world: 1, worldId: 'stone', number: 1, name: 'Ashen Antechamber', theme: 'stone', hpScale: 1.00, difficulty: 1, route: 'Winding stone corridor' },
+    { id: '1-2', world: 1, worldId: 'stone', number: 2, name: 'Collapsed Catacombs', theme: 'stone', hpScale: 1.06, difficulty: 2, route: 'Twisting catacomb path' },
+    { id: '2-1', world: 2, worldId: 'ice', number: 1, name: 'Frostbite Hollow', theme: 'ice', hpScale: 1.12, difficulty: 2, route: 'Snowbound icy path' },
+    { id: '2-2', world: 2, worldId: 'ice', number: 2, name: 'Glacier Vault', theme: 'ice', hpScale: 1.18, difficulty: 3, route: 'Frozen glacier path' },
+    { id: '3-1', world: 3, worldId: 'lava', number: 1, name: 'Cinder Crossing', theme: 'lava', hpScale: 1.24, difficulty: 3, route: 'Two enemy routes' },
+    { id: '3-2', world: 3, worldId: 'lava', number: 2, name: 'Molten Throne', theme: 'lava', hpScale: 1.30, difficulty: 4, route: 'Three enemy routes' }
+  ];
+
+  function getLevel(id) {
+    for (const level of LEVELS) if (level.id === id) return level;
+    return LEVELS[0];
+  }
+
+  function getWorld(indexOrId) {
+    for (const world of WORLDS) if (world.index === indexOrId || world.id === indexOrId) return world;
+    return WORLDS[0];
+  }
+
   /* ---------- Layout geometry ---------- */
 
+  const NEST_DESKTOP = {
+    x: 13.3, y: 7.25, rx: 1.62, ry: 1.62,
+    eggOffsets: [[-0.32, -0.48], [0.48, -0.18], [0.02, 0.5]]
+  };
+  const NEST_DESKTOP_MID = {
+    x: 13.3, y: 4.55, rx: 1.62, ry: 1.62,
+    eggOffsets: [[-0.32, -0.48], [0.48, -0.18], [0.02, 0.5]]
+  };
+  const NEST_DESKTOP_LOW_MID = {
+    x: 13.3, y: 4.35, rx: 1.62, ry: 1.62,
+    eggOffsets: [[-0.32, -0.48], [0.48, -0.18], [0.02, 0.5]]
+  };
+  const NEST_MOBILE = {
+    x: 7.28, y: 10.25, rx: 1.72, ry: 1.66,
+    eggOffsets: [[0.25, -0.45], [0.74, 0.12], [0.2, 0.58]]
+  };
+
   const LAYOUT_DEFS = {
-    desktop: {
-      key: 'desktop', cols: 15, rows: 9, decorLimit: 9,
-      pathCells: [[0,1],[2,1],[2,4],[5,4],[5,7],[8,7],[8,3],[11,3],[11,7],[12,7]],
-      // Ancient rune tiles — the only places where a dragon can be summoned.
-      runeCells: [[1,2],[3,2],[3,3],[4,5],[4,6],[6,4],[6,5],[9,2],[9,4],[10,2],[9,7],[12,5]],
-      nest: {
-        x: 13.3, y: 7.25, rx: 1.62, ry: 1.62,
-        eggOffsets: [[-0.32, -0.48], [0.48, -0.18], [0.02, 0.5]]
+    '1-1': {
+      desktop: {
+        key: 'desktop', cols: 15, rows: 9, decorLimit: 9,
+        paths: [[[0,1],[2,1],[2,4],[5,4],[5,7],[8,7],[8,3],[11,3],[11,7],[12,7]]],
+        // Ancient rune tiles — the only places where a dragon can be summoned.
+        runeCells: [[1,2],[3,2],[3,3],[4,5],[4,6],[6,4],[6,5],[9,2],[9,4],[10,2],[9,7],[12,5]],
+        nest: NEST_DESKTOP
       },
-      gate: { x: 0.5, y: 1.5 }
+      mobile: {
+        key: 'mobile', cols: 9, rows: 12, decorLimit: 6,
+        paths: [[[0,1],[2,1],[2,3],[6,3],[6,5],[1,5],[1,8],[5,8],[5,9],[6,9]]],
+        runeCells: [[1,2],[3,2],[7,3],[1,4],[4,4],[5,4],[3,6],[5,6],[0,6],[6,7],[3,9],[2,9]],
+        nest: NEST_MOBILE
+      }
     },
-    mobile: {
-      key: 'mobile', cols: 9, rows: 12, decorLimit: 6,
-      pathCells: [[0,1],[2,1],[2,3],[6,3],[6,5],[1,5],[1,8],[5,8],[5,9],[6,9]],
-      runeCells: [[1,2],[3,2],[7,3],[1,4],[4,4],[5,4],[3,6],[5,6],[0,6],[6,7],[3,9],[2,9]],
-      nest: {
-        x: 7.28, y: 10.25, rx: 1.72, ry: 1.66,
-        eggOffsets: [[0.25, -0.45], [0.74, 0.12], [0.2, 0.58]]
+    '1-2': {
+      desktop: {
+        key: 'desktop', cols: 15, rows: 9, decorLimit: 9,
+        paths: [[[0,6],[1,6],[1,2],[4,2],[4,6],[7,6],[7,1],[10,1],[10,4],[12,4]]],
+        runeCells: [[2,3],[3,3],[5,3],[6,4],[8,3],[9,2],[2,5],[5,5],[8,5],[11,5],[6,7],[11,2]],
+        nest: NEST_DESKTOP_MID
       },
-      gate: { x: 0.5, y: 1.5 }
+      mobile: {
+        key: 'mobile', cols: 9, rows: 12, decorLimit: 6,
+        paths: [[[0,3],[1,3],[1,7],[4,7],[4,2],[7,2],[7,5],[3,5],[3,9],[6,9]]],
+        runeCells: [[3,2],[2,4],[3,3],[5,3],[6,4],[0,5],[2,6],[5,6],[8,4],[4,8],[4,10],[7,6]],
+        nest: NEST_MOBILE
+      }
+    },
+    '2-1': {
+      desktop: {
+        key: 'desktop', cols: 15, rows: 9, decorLimit: 9,
+        paths: [[[0,2],[3,2],[3,6],[6,6],[6,2],[9,2],[9,7],[12,7]]],
+        runeCells: [[2,4],[4,3],[4,5],[5,4],[7,4],[7,6],[5,7],[8,1],[10,3],[10,5],[11,6],[12,1]],
+        nest: NEST_DESKTOP
+      },
+      mobile: {
+        key: 'mobile', cols: 9, rows: 12, decorLimit: 6,
+        paths: [[[0,2],[6,2],[6,5],[2,5],[2,8],[6,8],[6,9]]],
+        runeCells: [[1,3],[3,3],[4,4],[7,3],[5,6],[3,6],[1,7],[4,7],[7,5],[7,7],[3,9],[4,10]],
+        nest: NEST_MOBILE
+      }
+    },
+    '2-2': {
+      desktop: {
+        key: 'desktop', cols: 15, rows: 9, decorLimit: 9,
+        paths: [[[0,7],[2,7],[2,3],[5,3],[5,7],[8,7],[8,2],[11,2],[11,5],[12,5]]],
+        runeCells: [[3,2],[4,2],[4,4],[6,4],[3,5],[6,6],[9,3],[9,5],[9,6],[10,3],[10,1],[7,8]],
+        nest: NEST_DESKTOP_MID
+      },
+      mobile: {
+        key: 'mobile', cols: 9, rows: 12, decorLimit: 6,
+        paths: [[[0,6],[5,6],[5,2],[2,2],[2,4],[7,4],[7,9],[6,9]]],
+        runeCells: [[3,1],[4,1],[1,3],[3,3],[6,2],[4,5],[6,5],[8,5],[6,7],[2,7],[5,7],[8,7]],
+        nest: NEST_MOBILE
+      }
+    },
+    '3-1': {
+      desktop: {
+        key: 'desktop', cols: 15, rows: 9, decorLimit: 8,
+        paths: [
+          [[0,1],[2,1],[2,4],[5,4],[8,4],[8,2],[11,2],[11,4],[12,4]],
+          [[0,7],[3,7],[3,5],[6,5],[6,7],[9,7],[9,5],[11,5],[11,4],[12,4]]
+        ],
+        runeCells: [[1,2],[3,2],[4,3],[6,3],[7,3],[9,3],[10,4],[7,5],[2,5],[4,6],[10,6],[10,7]],
+        nest: {
+          x: 13.3, y: 4.35, rx: 1.62, ry: 1.62,
+          eggOffsets: [[-0.32, -0.48], [0.48, -0.18], [0.02, 0.5]]
+        }
+      },
+      mobile: {
+        key: 'mobile', cols: 9, rows: 12, decorLimit: 5,
+        paths: [
+          [[0,1],[2,1],[2,4],[6,4],[6,2],[8,2],[8,7],[6,7],[6,9]],
+          [[0,6],[1,6],[1,8],[4,8],[4,6],[6,6],[6,7]]
+        ],
+        runeCells: [[1,2],[3,3],[2,5],[4,5],[5,5],[7,3],[7,4],[7,5],[7,6],[2,7],[5,8],[3,9]],
+        nest: NEST_MOBILE
+      }
+    },
+    '3-2': {
+      desktop: {
+        key: 'desktop', cols: 15, rows: 9, decorLimit: 7,
+        paths: [
+          [[0,1],[2,1],[2,2],[8,2],[8,1],[11,1],[11,4],[12,4]],
+          [[0,4],[1,4],[1,6],[5,6],[5,4],[7,4],[7,6],[11,6],[11,4],[12,4]],
+          [[0,7],[4,7],[4,8],[13,8],[13,6]]
+        ],
+        runeCells: [[3,1],[5,1],[3,3],[5,3],[6,3],[8,3],[9,3],[3,5],[6,5],[9,5],[10,5],[2,8]],
+        nest: {
+          x: 13.3, y: 4.4, rx: 1.62, ry: 1.62,
+          eggOffsets: [[-0.32, -0.48], [0.48, -0.18], [0.02, 0.5]]
+        }
+      },
+      mobile: {
+        key: 'mobile', cols: 9, rows: 12, decorLimit: 5,
+        paths: [
+          [[0,1],[2,1],[2,3],[6,3],[6,2],[8,2],[8,6],[6,6],[6,9]],
+          [[0,5],[1,5],[1,8],[4,8],[4,6],[6,6]],
+          [[0,9],[2,9],[2,10],[5,10],[5,9],[6,9]]
+        ],
+        runeCells: [[3,1],[4,2],[7,3],[5,4],[7,4],[2,5],[2,6],[3,6],[5,8],[7,7],[0,7],[3,9]],
+        nest: NEST_MOBILE
+      }
     }
   };
 
@@ -246,34 +386,78 @@
     return samples;
   }
 
-  function createLayout(key) {
-    const def = LAYOUT_DEFS[key];
-    const cols = def.cols, rows = def.rows;
-    const pathCellSet = new Set();
-    const pathCells = [];
-    const waypoints = [];
-
-    for (let i = 0; i < def.pathCells.length; i++) {
-      const [c, r] = def.pathCells[i];
-      waypoints.push({ x: c + 0.5, y: r + 0.5 });
-      if (i === 0) {
-        pathCellSet.add(c + ',' + r); pathCells.push({ c, r });
-      } else {
-        let [pc, pr] = def.pathCells[i - 1];
-        const dc = Math.sign(c - pc), dr = Math.sign(r - pr);
-        let guard = 0;
-        while ((pc !== c || pr !== r) && guard++ < 100) {
-          pc += dc; pr += dr;
-          const k = pc + ',' + pr;
-          if (!pathCellSet.has(k)) { pathCellSet.add(k); pathCells.push({ c: pc, r: pr }); }
-        }
-      }
-    }
-
+  function makePathSampler(waypoints) {
     const smooth = roundPathPoints(waypoints, 0.44);
     const step = 0.04;
     const samples = resamplePolyline(smooth, step);
     const total = samples[samples.length - 1].d;
+
+    function posAt(dist) {
+      const len = samples.length;
+      if (dist <= 0) { const s = samples[1] || samples[0]; return { x: samples[0].x, y: samples[0].y, angle: s.angle }; }
+      if (dist >= total) { const s = samples[len - 2] || samples[len - 1]; return { x: samples[len - 1].x, y: samples[len - 1].y, angle: s.angle }; }
+      const f = dist / step;
+      const i = Math.min(len - 2, Math.floor(f));
+      const a = samples[i], b = samples[i + 1];
+      const t = f - i;
+      return {
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        angle: (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) > 1e-8 ? Math.atan2(b.y - a.y, b.x - a.x) : a.angle
+      };
+    }
+
+    function pointAt(dist, lateral) {
+      const p = posAt(dist);
+      return { x: p.x - Math.sin(p.angle) * lateral, y: p.y + Math.cos(p.angle) * lateral, angle: p.angle };
+    }
+
+    return { waypoints, smooth, samples, step, total, posAt, pointAt };
+  }
+
+  function createLayout(deviceKey, levelId) {
+    const level = getLevel(levelId);
+    const theme = level.theme || 'stone';
+    const levelDefs = LAYOUT_DEFS[level.id] || LAYOUT_DEFS['1-1'];
+    const def = levelDefs[deviceKey] || levelDefs.desktop;
+    const cols = def.cols, rows = def.rows;
+    const pathCellSet = new Set();
+    const pathCells = [];
+    const rawPaths = (def.paths && def.paths.length) ? def.paths : (def.pathCells ? [def.pathCells] : []);
+    const paths = [];
+    const gates = [];
+
+    for (const cells of rawPaths) {
+      if (!cells || !cells.length) continue;
+      const waypoints = [];
+      for (let i = 0; i < cells.length; i++) {
+        const [c, r] = cells[i];
+        waypoints.push({ x: c + 0.5, y: r + 0.5 });
+        if (i === 0) {
+          const k = c + ',' + r;
+          if (!pathCellSet.has(k)) { pathCellSet.add(k); pathCells.push({ c, r }); }
+          if (!gates.some((g) => g.x === c + 0.5 && g.y === r + 0.5)) gates.push({ x: c + 0.5, y: r + 0.5, c, r });
+        } else {
+          let [pc, pr] = cells[i - 1];
+          const dc = Math.sign(c - pc), dr = Math.sign(r - pr);
+          let guard = 0;
+          while ((pc !== c || pr !== r) && guard++ < 100) {
+            pc += dc; pr += dr;
+            const k = pc + ',' + pr;
+            if (!pathCellSet.has(k)) { pathCellSet.add(k); pathCells.push({ c: pc, r: pr }); }
+          }
+        }
+      }
+      paths.push(makePathSampler(waypoints));
+    }
+
+    if (!paths.length) {
+      // Defensive fallback so a malformed layout never breaks the game.
+      const fallback = makePathSampler([{ x: 0.5, y: 0.5 }, { x: cols - 1.5, y: rows - 1.5 }]);
+      paths.push(fallback);
+      gates.push({ x: 0.5, y: 0.5, c: 0, r: 0 });
+    }
+
     const nest = def.nest;
     const eggPositions = nest.eggOffsets.map(([ox, oy], i) => ({
       id: i, x: nest.x + ox, y: nest.y + oy
@@ -304,44 +488,45 @@
         const dx = (c + 0.5 - nest.x) / nest.rx, dy = (r + 0.5 - nest.y) / nest.ry;
         if (dx * dx + dy * dy < 1.9) continue;
         if (c === 0 && r === 0) continue;
-        candidates.push({ c, r, h: hash2(c, r, def.key.length) });
+        if (gates.some((g) => Math.abs(c + 0.5 - g.x) + Math.abs(r + 0.5 - g.y) < 2.0)) continue;
+        candidates.push({ c, r, h: hash2(c, r, def.key.length + level.world * 11 + level.number * 23) });
       }
     }
     candidates.sort((a, b) => a.h - b.h);
-    const decorTypes = ['brazier', 'crystal', 'rubble', 'mushroom', 'brazier', 'bones', 'crystal', 'brazier', 'rubble', 'mushroom'];
+    const decorTypesByTheme = {
+      stone: ['brazier', 'crystal', 'rubble', 'mushroom', 'brazier', 'bones', 'crystal', 'brazier', 'rubble', 'mushroom'],
+      ice: ['crystal', 'crystal', 'mushroom', 'crystal', 'rubble', 'crystal', 'mushroom', 'crystal', 'rubble'],
+      lava: ['brazier', 'rubble', 'lavaVent', 'bones', 'brazier', 'rubble', 'lavaVent', 'brazier', 'bones']
+    };
+    const decorTypes = decorTypesByTheme[theme] || decorTypesByTheme.stone;
     const decor = [];
     const chosen = [];
-    for (let pass = 0; pass < 2 && decor.length < def.decorLimit; pass++) {
+    const decorLimit = def.decorLimit || 0;
+    for (let pass = 0; pass < 2 && decor.length < decorLimit; pass++) {
       const minDist = pass === 0 ? 2 : 1;
       for (const cand of candidates) {
-        if (decor.length >= def.decorLimit) break;
+        if (decor.length >= decorLimit) break;
         if (chosen.some(ch => ch.c === cand.c && ch.r === cand.r)) continue;
         if (pass === 0 && chosen.some(ch => Math.max(Math.abs(ch.c - cand.c), Math.abs(ch.r - cand.r)) < minDist)) continue;
-        // Keep the nest ring and gate area mostly clear
-        if (Math.abs(cand.c - nest.x) + Math.abs(cand.r - nest.y) < 2.3) continue;
+        // Keep the nest ring and gate areas mostly clear
+        if (Math.abs(cand.c + 0.5 - nest.x) + Math.abs(cand.r + 0.5 - nest.y) < 2.3) continue;
         const type = decorTypes[decor.length % decorTypes.length];
         chosen.push(cand);
-        decor.push({ c: cand.c, r: cand.r, x: cand.c + 0.5, y: cand.r + 0.5, type, h: cand.h });
+        decor.push({ c: cand.c, r: cand.r, x: cand.c + 0.5, y: cand.r + 0.5, type, h: cand.h, theme });
       }
     }
 
+    const first = paths[0];
     const layout = {
-      key, cols, rows, pathCells, pathCellSet, waypoints, smooth, samples, step, total,
-      nest, eggs: eggPositions, buildable, buildableList, decor, gate: def.gate, inNest,
-      posAt(dist) {
-        const len = this.samples.length;
-        if (dist <= 0) { const s = this.samples[1] || this.samples[0]; return { x: this.samples[0].x, y: this.samples[0].y, angle: s.angle }; }
-        if (dist >= this.total) { const s = this.samples[len - 2] || this.samples[len - 1]; return { x: this.samples[len - 1].x, y: this.samples[len - 1].y, angle: s.angle }; }
-        const f = dist / this.step;
-        const i = Math.min(len - 2, Math.floor(f));
-        const a = this.samples[i], b = this.samples[i + 1];
-        const t = f - i;
-        return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, angle: (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) > 1e-8 ? Math.atan2(b.y - a.y, b.x - a.x) : a.angle };
-      },
-      pointAt(dist, lateral) {
-        const p = this.posAt(dist);
-        return { x: p.x - Math.sin(p.angle) * lateral, y: p.y + Math.cos(p.angle) * lateral, angle: p.angle };
-      }
+      key: def.key || deviceKey, levelId: level.id, theme, world: level.world,
+      cols, rows, pathCells, pathCellSet, paths, gates, gate: gates[0],
+      pathCount: paths.length,
+      // Legacy single-path aliases (kept for older callers and art helpers).
+      waypoints: first.waypoints, smooth: first.smooth, samples: first.samples,
+      step: first.step, total: first.total,
+      nest, eggs: eggPositions, buildable, buildableList, decor, inNest,
+      posAt(dist) { return first.posAt(dist); },
+      pointAt(dist, lateral) { return first.pointAt(dist, lateral); }
     };
     return layout;
   }
@@ -376,7 +561,8 @@
 
   global.LAIR = {
     STARTING_GOLD, SELL_REFUND, TOTAL_WAVES, ELITE_HP, CARRY_SPEED,
-    EGG_PALETTES, TOWER_ORDER, TOWER_TYPES, ENEMY_TYPES, WAVES, LAYOUT_DEFS,
+    EGG_PALETTES, TOWER_ORDER, TOWER_TYPES, ENEMY_TYPES, WAVES, WORLDS, LEVELS,
+    LAYOUT_DEFS, getLevel, getWorld,
     createLayout, buildWaveSchedule, hpMultiplier, waveClearBonus, hash2
   };
 })(window);
