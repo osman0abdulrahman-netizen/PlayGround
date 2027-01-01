@@ -247,25 +247,36 @@
     syncHud(true);
   }
 
-  function spawnEnemy(type, elite, wave) {
+  function spawnEnemy(type, elite, wave, boss) {
     const def = L.ENEMY_TYPES[type];
+    const isBoss = !!(boss || def.boss);
     const hpMul = L.hpMultiplier(wave) * (elite ? (L.ELITE_HP || 3.2) : 1);
     const maxHp = Math.round(def.hp * hpMul);
-    const p = state.layout.pointAt(0, rand(-0.22, 0.22));
+    const p = state.layout.pointAt(0, isBoss ? 0 : rand(-0.22, 0.22));
     const e = {
-      id: uid++, type, elite, radius: def.radius * (elite ? 1.2 : 1),
-      hp: maxHp, maxHp, baseSpeed: def.speed, speedJitter: 0.96 + Math.random() * 0.08,
+      id: uid++, type, elite, boss: isBoss, radius: def.radius * (elite ? 1.2 : 1),
+      hp: maxHp, maxHp, baseSpeed: def.speed, speedJitter: isBoss ? 1 : 0.96 + Math.random() * 0.08,
       reward: Math.round(def.reward * (elite ? 3 : 1)),
       slowResist: Math.min(0.85, def.slowResist + (elite ? 0.2 : 0)),
       poisonResist: Math.min(0.85, def.poisonResist + (elite ? 0.15 : 0)),
       dist: 0, dir: 1, x: p.x, y: p.y, angle: p.angle, age: 0, walk: Math.random() * 6,
       slowT: 0, slowAmt: 0, poisonT: 0, poisonDps: 0, hitFlash: 0,
       carrying: null, waiting: false, dead: false, escaped: false,
-      lane: rand(-0.34, 0.34)
+      lane: isBoss ? 0 : rand(-0.34, 0.34)
     };
     state.enemies.push(e);
-    fxSmoke(e.x, e.y, '#7f5ad6', e.elite ? 0.3 : 0.2, elite ? 5 : 3, 0.6, 0.45);
-    if (elite) fxRing(e.x, e.y, '#ffd36c', 0.28, 0.45, 0.05);
+    if (isBoss) {
+      state.shake = Math.min(0.75, state.shake + 0.5);
+      fxSmoke(e.x, e.y, '#ff8a4c', 0.46, 12, 1.3, 0.8);
+      fxRing(e.x, e.y, '#ffd36c', 0.38, 0.75, 0.075);
+      fxRing(e.x, e.y, '#ff6a4a', 0.24, 0.55, 0.06);
+      fxEmbers(e.x, e.y, '#ffb35c', 14, 2.4, 0.65);
+      showBanner('The Giant King', 'Champion of the Iron Legion', 'danger', 2600);
+      if (Sfx.bossRoar) Sfx.bossRoar();
+    } else {
+      fxSmoke(e.x, e.y, '#7f5ad6', e.elite ? 0.3 : 0.2, elite ? 5 : 3, 0.6, 0.45);
+      if (elite) fxRing(e.x, e.y, '#ffd36c', 0.28, 0.45, 0.05);
+    }
   }
 
   function updateWave(dt) {
@@ -274,7 +285,7 @@
     const sch = state.schedule;
     while (state.spawnIndex < sch.length && state.waveElapsed >= sch[state.spawnIndex].t) {
       const ev = sch[state.spawnIndex++];
-      spawnEnemy(ev.type, ev.elite, state.wave);
+      spawnEnemy(ev.type, ev.elite, state.wave, ev.boss);
     }
   }
 
@@ -356,7 +367,8 @@
     Sfx.eggStolen();
     state.dangerFlash = Math.min(1, state.dangerFlash + 0.6);
     state.shake = Math.min(0.6, state.shake + 0.22);
-    const who = e.elite ? 'An elite ' + L.ENEMY_TYPES[e.type].name.toLowerCase() : (e.type === 'mage' ? 'A mage' : e.type === 'archer' ? 'An archer' : 'A warrior');
+    const ename = L.ENEMY_TYPES[e.type].name;
+    const who = e.boss ? ename : e.elite ? 'An elite ' + ename.toLowerCase() : (e.type === 'archer' ? 'An ' : 'A ') + ename.toLowerCase();
     showToast(who + ' seized the ' + best.pal.name + ' Egg! Slay the carrier to recover it.', 'danger', 2900);
     fxRing(e.x, e.y - 0.2, '#ffd36c', 0.26, 0.5, 0.055);
     fxStars(e.x, e.y - 0.3, best.pal.glow, 5, 1.1, 0.5);
@@ -436,17 +448,26 @@
     state.gold += reward;
     state.goldEarned += reward;
     bumpGold();
-    addFloat(e.x, e.y - 0.42, '+' + reward, '#ffd36c', e.elite ? 0.42 : 0.33, 0.85);
-    const color = e.type === 'warrior' ? '#e8c27a' : e.type === 'archer' ? '#9fe3a8' : '#c5a4ff';
-    fxSmoke(e.x, e.y - 0.05, color, e.elite ? 0.32 : 0.22, e.elite ? 7 : 4, 0.8, 0.5);
-    fxStars(e.x, e.y - 0.1, e.elite ? '#ffd36c' : color, e.elite ? 9 : 4, 1.3, 0.55);
-    if (e.elite) {
+    const boss = !!e.boss;
+    addFloat(e.x, e.y - (boss ? 0.85 : 0.42), '+' + reward, '#ffd36c', boss ? 0.58 : e.elite ? 0.42 : 0.33, boss ? 1.3 : 0.85);
+    const typeColors = { warrior: '#e8c27a', archer: '#9fe3a8', mage: '#c5a4ff', crusader: '#bcd7ff', templar: '#ffb07a', blackguard: '#b28cff', boss: '#ffb347' };
+    const color = typeColors[e.type] || '#e8c27a';
+    fxSmoke(e.x, e.y - 0.05, color, boss ? 0.5 : e.elite ? 0.32 : 0.22, boss ? 14 : e.elite ? 7 : 4, boss ? 1.4 : 0.8, boss ? 0.85 : 0.5);
+    fxStars(e.x, e.y - 0.1, boss ? '#ffd36c' : e.elite ? '#ffd36c' : color, boss ? 18 : e.elite ? 9 : 4, boss ? 2.2 : 1.3, boss ? 0.8 : 0.55);
+    if (boss) {
+      fxRing(e.x, e.y - 0.05, '#ffd36c', 0.3, 0.65, 0.085);
+      fxRing(e.x, e.y - 0.05, '#ff6a4a', 0.2, 0.45, 0.06);
+      fxEmbers(e.x, e.y - 0.05, '#ffb35c', 20, 2.8, 0.75);
+      showToast('The Giant King has fallen!', 'gold', 2400);
+      addFloat(e.x, e.y - 1.25, 'GIANT SLAIN', '#ffe9a3', 0.46, 1.4);
+    } else if (e.elite) {
       fxRing(e.x, e.y - 0.05, '#ffd36c', 0.2, 0.36, 0.06);
       fxEmbers(e.x, e.y - 0.05, '#ffb35c', 7, 2.0, 0.45);
     }
-    state.shake = Math.min(0.4, state.shake + (e.elite ? 0.16 : 0.03));
-    Sfx.explosion(e.elite ? 0.95 : 0.5, e.elite ? 'fire' : 'death');
-    Sfx.kill(e.elite);
+    state.shake = Math.min(boss ? 0.8 : 0.4, state.shake + (boss ? 0.45 : e.elite ? 0.16 : 0.03));
+    Sfx.explosion(boss ? 1.7 : e.elite ? 0.95 : 0.5, boss ? 'fire' : e.elite ? 'fire' : 'death');
+    if (boss && Sfx.bossDown) Sfx.bossDown();
+    else Sfx.kill(e.elite);
   }
 
   function cleanupEnemies() {
@@ -897,7 +918,7 @@
     el.resultKicker.textContent = won ? 'Victory' : 'Defeat';
     el.resultTitle.textContent = won ? 'The Lair Holds!' : 'The Nest Is Empty';
     el.resultSub.textContent = won
-      ? 'All ten waves lie broken at your gate. The three eggs of the dungeon are safe, and the invaders will remember the name of your dragons.'
+      ? 'All fifteen waves lie broken at your gate. The three eggs of the dungeon are safe, and the invaders will remember the name of your dragons.'
       : 'The last egg has been carried into the dark. Raise new guardians, rethink your runes, and take the lair back.';
     el.resultWaves.textContent = (won ? L.TOTAL_WAVES : state.wavesCleared) + ' / ' + L.TOTAL_WAVES;
     el.resultKills.textContent = String(state.kills);
@@ -995,14 +1016,18 @@
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       Units.drawEnemy(c, {
-        type: e.type, x: e.x, y: e.y, angle: e.angle, radius: e.radius, elite: e.elite, age: e.age,
+        type: e.type, x: e.x, y: e.y, angle: e.angle, radius: e.radius, elite: e.elite, boss: e.boss, age: e.age,
         walk: e.walk, time, waiting: e.waiting, slow: e.slowT > 0, poison: e.poisonT > 0,
         hitFlash: e.hitFlash, carryPalette: e.carrying ? e.carrying.pal : null
       });
-      if (e.hp < e.maxHp - 0.5 || e.carrying || e.elite || e.waiting) {
+      if (e.hp < e.maxHp - 0.5 || e.carrying || e.elite || e.boss || e.waiting) {
         const S = (e.radius / 0.26) * (e.elite ? 1.13 : 1) * Math.min(1, 0.45 + e.age * 3.2);
-        const barY = e.y - (e.carrying ? 0.72 : 0.48) * S;
-        Units.drawHealthBar(c, e.x, barY, e.hp / e.maxHp, 0.46 * S, { elite: e.elite, carried: !!e.carrying });
+        const barW = 0.46 * S;
+        const edgeW = barW * (e.boss ? 1.24 : e.elite ? 1.28 : 1) / 2 + 0.08;
+        const barX = clamp(e.x, edgeW, state.layout.cols - edgeW);
+        let barY = e.y - (e.carrying ? 0.86 : e.boss ? 0.7 : 0.48) * S;
+        barY = Math.max(e.boss ? 0.34 : 0.16, barY);
+        Units.drawHealthBar(c, barX, barY, e.hp / e.maxHp, barW, { elite: e.elite, boss: e.boss, carried: !!e.carrying });
       }
     }
 
@@ -1217,7 +1242,7 @@
     if (state.phase === 'menu') {
       title = 'Start Wave 1'; sub = 'The invaders are gathering…'; disabled = true; inProgress = true;
     } else if (state.phase === 'won') {
-      title = 'Victory'; sub = 'All ten waves survived'; disabled = true; inProgress = true;
+      title = 'Victory'; sub = 'All fifteen waves survived'; disabled = true; inProgress = true;
     } else if (state.phase === 'lost') {
       title = 'Defeat'; sub = 'The eggs are gone'; disabled = true; inProgress = true;
     } else if (state.waveActive) {

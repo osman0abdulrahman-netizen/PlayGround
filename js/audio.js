@@ -298,6 +298,29 @@
         chord([523.3, 659.3, 784, 1046.5, 1318.5], 0.085, { type: 'triangle', vol: 0.095, dur: 0.32 });
         noise(0.45, { type: 'highpass', freq: 4000, vol: 0.035, delay: 0.1 });
       },
+      bossRoar() {
+        if (!ok('bossRoar', 800)) return;
+        // war horn + beast growl + approaching tremor
+        tone(98, 0.95, { type: 'sawtooth', vol: 0.12, to: 72, attack: 0.08 });
+        tone(146.8, 0.82, { type: 'sawtooth', vol: 0.07, to: 108, delay: 0.06, attack: 0.08 });
+        tone(55, 1.15, { type: 'sine', vol: 0.25, to: 36, delay: 0.05, attack: 0.05 });
+        noise(1.0, { type: 'lowpass', freq: 420, to: 130, vol: 0.16, attack: 0.12 });
+        chord([196, 261.6, 392], 0.085, { type: 'triangle', vol: 0.06, dur: 0.5, delay: 0.28 });
+        for (let i = 0; i < 3; i++) {
+          tone(48 - i * 3, 0.3, { type: 'sine', vol: 0.13, to: 30, delay: 0.1 + i * 0.24, attack: 0.01 });
+        }
+      },
+      bossDown() {
+        if (!ok('bossDown', 500)) return;
+        blast(1.9, 'fire', 0);
+        tone(72, 1.25, { type: 'sine', vol: 0.3, to: 28, delay: 0.08 });
+        noise(1.3, { type: 'lowpass', freq: 900, to: 70, vol: 0.2, delay: 0.1 });
+        for (let i = 0; i < 5; i++) {
+          noise(0.12, { type: 'bandpass', freq: 1100 - i * 140, q: 1.4, vol: 0.09, delay: 0.14 + i * 0.11 });
+        }
+        chord([392, 493.9, 587.3, 784, 987.8], 0.1, { type: 'triangle', vol: 0.11, dur: 0.5, delay: 0.55 });
+        noise(0.8, { type: 'highpass', freq: 3200, vol: 0.05, delay: 0.55 });
+      },
       victory() {
         if (!ok('victory', 600)) return;
         const seq = [523.3, 659.3, 784, 1046.5, 1318.5, 1568];
