@@ -8,6 +8,7 @@
   const Sfx = global.Sfx;
   const Art = global.Art;
   const Skills = global.Skills;
+  const Progress = global.LairProgress;
   const $ = (id) => document.getElementById(id);
 
   const TAU = Math.PI * 2;
@@ -21,6 +22,7 @@
 
   const state = {
     phase: 'menu', paused: false, speed: 1, booted: false,
+    levelId: null, level: null, newlyUnlocked: null, nextLevelId: null, spawnRoute: 0,
     layoutKey: null, layout: null, board: null,
     tile: 48, ox: 0, oy: 0, boardW: 0, boardH: 0, cssW: 1, cssH: 1, dpr: 1,
     time: 0, gold: L.STARTING_GOLD, goldEarned: 0, kills: 0, wavesCleared: 0, eggsLost: 0,
@@ -35,7 +37,8 @@
   const el = {};
   const ui = {
     gold: null, wave: null, dotsKey: null, pipsKey: null, waveBtnKey: null, progress: null,
-    cardsKey: null, panelKey: null, panelAfford: null, noteKey: null, cursor: null
+    cardsKey: null, panelKey: null, panelAfford: null, noteKey: null, cursor: null,
+    levelKey: null, themeKey: null
   };
 
   let canvas, ctx;
@@ -154,14 +157,27 @@
     el.spellFrostTimer = $('spell-frost-timer');
     el.spellMeteorCd = $('spell-meteor-cd');
     el.spellFrostCd = $('spell-frost-cd');
+    el.hudLevel = $('hud-level');
+    el.hudLevelCode = $('hud-level-code');
+    el.hudLevelName = $('hud-level-name');
+    el.mapBtn = $('map-btn');
+    el.mapOverlay = $('map-overlay');
+    el.mapWorlds = $('map-worlds');
+    el.mapProgressCount = $('map-progress-count');
+    el.mapClose = $('map-close');
+    el.pauseMapBtn = $('pause-map-btn');
+    el.resultMapBtn = $('result-map-btn');
+    el.resultUnlock = $('result-unlock');
   }
 
   /* ------------------------------------------------------------------ */
   /* Layout, board & canvas sizing                                       */
   /* ------------------------------------------------------------------ */
   function pickLayoutKey(w, h) {
-    const portrait = w / Math.max(1, h) < 0.8;
-    return (window.innerWidth <= 700 || portrait) ? 'mobile' : 'desktop';
+    const winW = window.innerWidth || w;
+    const winH = window.innerHeight || h;
+    const portrait = winW <= 900 ? winH > winW : (w / Math.max(1, h) < 0.8);
+    return (winW <= 700 || portrait) ? 'mobile' : 'desktop';
   }
 
   function fitBoard() {
@@ -180,7 +196,8 @@
 
   function applyLayout(key) {
     state.layoutKey = key;
-    state.layout = L.createLayout(key);
+    state.level = L.getLevel(state.levelId);
+    state.layout = L.createLayout(key, state.levelId);
     state.board = Art.buildBoard(state.layout);
     state.towerByCell = new Map();
     state.hoverCell = null;
@@ -239,6 +256,8 @@
     state.gold = Skills ? Skills.getStartingGold() : L.STARTING_GOLD;
     state.goldEarned = 0; state.kills = 0; state.wavesCleared = 0; state.eggsLost = 0;
     state.legacyEarned = 0; state.legacyBanked = false;
+    state.newlyUnlocked = null; state.nextLevelId = null; state.spawnRoute = 0;
+    state.level = L.getLevel(state.levelId);
     state.wave = 1; state.waveActive = false; state.schedule = [];
     state.waveTotal = 0; state.waveResolved = 0; state.spawnIndex = 0; state.waveElapsed = 0;
     state.enemies = []; state.towers = []; state.towerByCell = new Map();
@@ -260,16 +279,39 @@
     el.pauseBtn.setAttribute('aria-label', 'Pause game');
     ui.gold = null; ui.wave = null; ui.dotsKey = null; ui.pipsKey = null; ui.waveBtnKey = null;
     ui.progress = null; ui.panelKey = null; ui.panelAfford = null; ui.noteKey = null; ui.cardsKey = null;
+    ui.levelKey = null; ui.themeKey = null;
     syncHud(true);
   }
 
   function startRun(silent) {
     el.introOverlay.hidden = true;
+    if (el.mapOverlay) el.mapOverlay.hidden = true;
+    mapUi.open = false;
     resetRun('playing');
     if (!silent) {
-      showToast('Choose a dragon below, then tap a glowing rune tile beside the path.', 'info', 3800);
+      const level = L.getLevel(state.levelId);
+      showToast('Lv. ' + level.id + ' · ' + level.name + ' — place your dragons, then start the first wave.', 'info', 4200);
     }
     if (canvas && canvas.focus) canvas.focus({ preventScroll: true });
+  }
+
+  function startLevel(id, silent) {
+    const level = L.getLevel(id);
+    if (!level) return false;
+    if (Progress && !Progress.isUnlocked(level.id)) {
+      deny('Clear the previous level to unlock Lv. ' + level.id + '.');
+      return false;
+    }
+    const changed = state.levelId !== level.id;
+    state.levelId = level.id;
+    state.level = level;
+    if (Progress) Progress.setLastPlayed(level.id);
+    if (changed || !state.layout) {
+      const key = state.layoutKey || pickLayoutKey(state.cssW || window.innerWidth, state.cssH || window.innerHeight);
+      applyLayout(key);
+    }
+    startRun(silent);
+    return true;
   }
 
   /* ------------------------------------------------------------------ */
@@ -286,20 +328,39 @@
     state.waveElapsed = 0;
     state.waveActive = true;
     state.buildType = null;
+    state.spawnRoute = 0;
     const def = L.WAVES[state.wave - 1];
     showBanner('Wave ' + state.wave + ' of ' + L.TOTAL_WAVES, def.name, '', 2100);
     Sfx.waveStart();
     syncHud(true);
   }
 
+  function layoutPaths() {
+    const layout = state.layout;
+    return layout && layout.paths && layout.paths.length ? layout.paths : [layout];
+  }
+
+  function enemyPath(e) {
+    const paths = layoutPaths();
+    return paths[e.route || 0] || state.layout;
+  }
+
   function spawnEnemy(type, elite, wave, boss) {
     const def = L.ENEMY_TYPES[type];
     const isBoss = !!(boss || def.boss);
-    const hpMul = L.hpMultiplier(wave) * (elite ? (L.ELITE_HP || 3.2) : 1);
+    const levelScale = state.level && state.level.hpScale ? state.level.hpScale : 1;
+    const hpMul = L.hpMultiplier(wave) * levelScale * (elite ? (L.ELITE_HP || 3.2) : 1);
     const maxHp = Math.round(def.hp * hpMul);
-    const p = state.layout.pointAt(0, isBoss ? 0 : rand(-0.22, 0.22));
+    const paths = layoutPaths();
+    let route = 0;
+    if (paths.length > 1) {
+      route = isBoss ? 0 : (state.spawnRoute % paths.length);
+      state.spawnRoute += 1;
+    }
+    const path = paths[route] || state.layout;
+    const p = path.pointAt(0, isBoss ? 0 : rand(-0.22, 0.22));
     const e = {
-      id: uid++, type, elite, boss: isBoss, radius: def.radius * (elite ? 1.2 : 1),
+      id: uid++, type, elite, boss: isBoss, route, radius: def.radius * (elite ? 1.2 : 1),
       hp: maxHp, maxHp, baseSpeed: def.speed, speedJitter: isBoss ? 1 : 0.96 + Math.random() * 0.08,
       reward: Math.round(def.reward * (elite ? 3 : 1)),
       slowResist: Math.min(0.85, def.slowResist + (elite ? 0.2 : 0)),
@@ -338,6 +399,7 @@
     const layout = state.layout;
     for (const e of state.enemies) {
       if (e.dead || e.escaped) continue;
+      const path = enemyPath(e);
       e.age += dt;
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 4.5);
       if (e.slowT > 0) {
@@ -372,8 +434,8 @@
       } else {
         e.dist += sp * dt;
         moving = true;
-        if (e.dist >= layout.total) {
-          e.dist = layout.total;
+        if (e.dist >= path.total) {
+          e.dist = path.total;
           e.waiting = true;
           moving = false;
           tryPickupEgg(e);
@@ -385,12 +447,12 @@
 
       if (e.waiting && !e.carrying) {
         const back = 0.12 + (e.id % 5) * 0.22;
-        const p = layout.pointAt(Math.max(0, layout.total - back), e.lane * 0.6);
+        const p = path.pointAt(Math.max(0, path.total - back), e.lane * 0.6);
         e.x = p.x; e.y = p.y;
         const want = Math.atan2(layout.nest.y - e.y, layout.nest.x - e.x);
         e.angle = angleLerp(e.angle, want, 1 - Math.exp(-9 * dt));
       } else {
-        const p = layout.pointAt(e.dist, e.lane * (e.carrying ? 0.35 : 0.85));
+        const p = path.pointAt(e.dist, e.lane * (e.carrying ? 0.35 : 0.85));
         e.x = p.x; e.y = p.y; e.dir = e.carrying ? -1 : 1;
         const want = p.angle + (e.carrying ? Math.PI : 0);
         e.angle = angleLerp(e.angle, want, 1 - Math.exp(-16 * dt));
@@ -412,7 +474,8 @@
     e.carrying = best;
     e.waiting = false;
     e.dir = -1;
-    e.angle = state.layout.posAt(state.layout.total).angle + Math.PI;
+    const path = enemyPath(e);
+    e.angle = path.posAt(path.total).angle + Math.PI;
     Sfx.eggAlarm ? Sfx.eggAlarm() : Sfx.eggStolen();
     state.dangerFlash = Math.min(1, state.dangerFlash + 0.6);
     state.shake = Math.min(0.6, state.shake + 0.22);
@@ -1283,7 +1346,14 @@
     }
     state.projectiles.length = 0;
     clearTimeout(state.overTimer);
+    state.newlyUnlocked = null;
+    state.nextLevelId = null;
     if (won) {
+      if (Progress) {
+        const res = Progress.completeLevel(state.levelId);
+        state.newlyUnlocked = res.newlyUnlocked;
+        state.nextLevelId = res.nextId;
+      }
       Sfx.victory();
       showBanner('Victory', 'The lair holds', 'victory', 1600);
       const nest = state.layout.nest;
@@ -1299,18 +1369,43 @@
 
   function showResult() {
     const won = state.phase === 'won';
+    const level = L.getLevel(state.levelId);
+    const nextLevel = state.nextLevelId ? L.getLevel(state.nextLevelId) : null;
     el.resultCard.classList.toggle('defeat', !won);
     el.resultEmblem.innerHTML = won ? EMBLEM_WIN : EMBLEM_LOSE;
-    el.resultKicker.textContent = won ? 'Victory' : 'Defeat';
+    el.resultKicker.textContent = (won ? 'Victory' : 'Defeat') + ' · Lv. ' + level.id;
     el.resultTitle.textContent = won ? 'The Lair Holds!' : 'The Nest Is Empty';
     el.resultSub.textContent = won
-      ? 'All fifteen waves lie broken at your gate. The three eggs of the dungeon are safe, and the invaders will remember the name of your dragons.'
-      : 'The last egg has been carried into the dark. Raise new guardians, rethink your runes, and take the lair back.';
+      ? 'All fifteen waves lie broken at your gate. ' + level.name + ' is safe, and the invaders will remember the name of your dragons.'
+      : 'The last egg has been carried into the dark. Raise new guardians, rethink your runes, and take ' + level.name + ' back.';
     el.resultWaves.textContent = (won ? L.TOTAL_WAVES : state.wavesCleared) + ' / ' + L.TOTAL_WAVES;
     el.resultKills.textContent = String(state.kills);
     el.resultGold.textContent = String(Math.round(state.goldEarned));
     el.resultEggs.textContent = (state.eggs.length - state.eggsLost) + ' / ' + state.eggs.length;
     if (el.resultLegacy) el.resultLegacy.textContent = '+' + (state.legacyEarned || 0);
+    if (el.resultUnlock) {
+      if (won && state.newlyUnlocked) {
+        const unlocked = L.getLevel(state.newlyUnlocked);
+        el.resultUnlock.textContent = 'New level unlocked · Lv. ' + unlocked.id + ' · ' + unlocked.name;
+        el.resultUnlock.hidden = false;
+        el.resultUnlock.classList.add('new');
+      } else if (won && nextLevel) {
+        el.resultUnlock.textContent = 'Next level · Lv. ' + nextLevel.id + ' · ' + nextLevel.name;
+        el.resultUnlock.hidden = false;
+        el.resultUnlock.classList.remove('new');
+      } else if (won) {
+        el.resultUnlock.textContent = 'All six levels cleared — the three worlds are yours.';
+        el.resultUnlock.hidden = false;
+        el.resultUnlock.classList.remove('new');
+      } else {
+        el.resultUnlock.hidden = true;
+        el.resultUnlock.textContent = '';
+        el.resultUnlock.classList.remove('new');
+      }
+    }
+    const nextPlayable = won && nextLevel && (!Progress || Progress.isUnlocked(nextLevel.id));
+    el.resultBtn.textContent = nextPlayable ? 'Next Level' : 'Play Again';
+    el.resultBtn.dataset.action = nextPlayable ? 'next' : 'again';
     renderSkills();
     el.resultOverlay.hidden = false;
     if (el.resultBtn && el.resultBtn.focus) el.resultBtn.focus({ preventScroll: true });
@@ -1325,10 +1420,14 @@
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, W, H);
 
+    const theme = (state.layout && state.layout.theme) || 'stone';
+    const bgStops = theme === 'ice' ? ['#102a44', '#071522', '#030912']
+      : theme === 'lava' ? ['#2c130f', '#160807', '#050203']
+      : ['#171128', '#0b0815', '#04030a'];
     const bg = c.createRadialGradient(W * 0.5, H * 0.44, Math.min(W, H) * 0.08, W * 0.5, H * 0.5, Math.max(W, H) * 0.76);
-    bg.addColorStop(0, '#171128');
-    bg.addColorStop(0.55, '#0b0815');
-    bg.addColorStop(1, '#04030a');
+    bg.addColorStop(0, bgStops[0]);
+    bg.addColorStop(0.55, bgStops[1]);
+    bg.addColorStop(1, bgStops[2]);
     c.fillStyle = bg;
     c.fillRect(0, 0, W, H);
 
@@ -1613,6 +1712,18 @@
 
   function syncHud(force) {
     if (!el.goldValue) return;
+
+    const level = L.getLevel(state.levelId);
+    const levelKey = level.id + '|' + level.name;
+    if (levelKey !== ui.levelKey) {
+      ui.levelKey = levelKey;
+      if (el.hudLevelCode) el.hudLevelCode.textContent = 'Lv. ' + level.id;
+      if (el.hudLevelName) el.hudLevelName.textContent = level.name;
+      if (el.hudLevel) {
+        el.hudLevel.dataset.theme = level.theme;
+        el.hudLevel.title = 'Lv. ' + level.id + ' · ' + level.name + ' — ' + L.getWorld(level.world).name;
+      }
+    }
 
     const gold = Math.floor(state.gold);
     if (gold !== ui.gold) {
@@ -2029,6 +2140,93 @@
     return result;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Level map & campaign progression                                    */
+  /* ------------------------------------------------------------------ */
+  const mapUi = { open: false, fromPaused: false };
+
+  const LEVEL_EMBLEMS = {
+    stone: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 54 15v18c0 13-9 22-22 27C19 55 10 46 10 33V15z" fill="#2b2144" stroke="#c8a6ff" stroke-width="2.6"/><path d="M32 18c7 0 12 7 12 15 0 7-5 13-12 13s-12-6-12-13c0-8 5-15 12-15z" fill="#6b4bb8" stroke="#e6d8ff" stroke-width="2"/><path d="M25 32c2-2 4-2 6 0M39 32c-2-2-4-2-6 0" fill="none" stroke="#fff4d6" stroke-width="2.2" stroke-linecap="round"/><path d="M27 40c3 2 7 2 10 0" fill="none" stroke="#fff4d6" stroke-width="2" stroke-linecap="round"/></svg>',
+    ice: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="#102f4d" stroke="#8fe6ff" stroke-width="2.6"/><g fill="none" stroke="#c8f5ff" stroke-width="2.6" stroke-linecap="round"><path d="M32 12v40M14 22l36 20M50 22 14 42"/><path d="M32 18l-5-4M32 18l5-4M32 46l-5 4M32 46l5 4"/></g><path d="M32 23l8 4.6v9.2L32 41.4 24 36.8v-9.2z" fill="#63d6ff" stroke="#0b4666" stroke-width="2"/><path d="M32 27l4.5 2.6v5.2L32 37.4 27.5 34.8v-5.2z" fill="#e8fcff" opacity=".85"/></svg>',
+    lava: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="#34140f" stroke="#ffb072" stroke-width="2.6"/><path d="M35 10c2 9 14 14 14 26 0 10-8 18-18 18s-18-8-18-19c0-6 3-11 7-16 1 5 2 8 5 10 0-8 2-14 10-19z" fill="#ff6a28" stroke="#4a1308" stroke-width="2.4" stroke-linejoin="round"/><path d="M33 28c2 5 7 8 7 14 0 5-4 9-8 9s-8-4-8-9c0-3 1-5 3-8 1 2 2 3 3 4 0-4 1-7 3-10z" fill="#ffd66f"/><path d="M32 39c1.6 1.6 2.4 3.4 2.4 5.6 0 1.8-1 3.4-2.4 3.4s-2.4-1.6-2.4-3.4c0-2.2.8-4 2.4-5.6z" fill="#fff4c4"/></svg>'
+  };
+
+  function levelEmblem(level) {
+    return LEVEL_EMBLEMS[level.theme] || LEVEL_EMBLEMS.stone;
+  }
+
+  function renderMap() {
+    if (!el.mapWorlds || !el.mapOverlay) return;
+    const snap = Progress ? Progress.snapshot() : { unlocked: L.LEVELS.map((l) => l.id), completed: [], lastPlayed: state.levelId };
+    if (el.mapProgressCount) el.mapProgressCount.textContent = snap.completed.length + ' / ' + L.LEVELS.length;
+    let html = '';
+    for (const world of L.WORLDS) {
+      const levels = L.LEVELS.filter((l) => l.world === world.index);
+      const cleared = levels.filter((l) => snap.completed.indexOf(l.id) >= 0).length;
+      html += '<section class="map-world theme-' + world.id + '" data-world="' + world.id + '" aria-label="' + world.name + '">';
+      html += '<header class="world-head">';
+      html += '<span class="world-roman" aria-hidden="true">' + world.roman + '</span>';
+      html += '<div class="world-copy"><p class="world-kicker">World ' + world.roman + ' · ' + world.tagline + '</p><h3>' + world.name + '</h3><p class="world-blurb">' + world.blurb + '</p></div>';
+      html += '<span class="world-badge">' + cleared + ' / ' + levels.length + ' cleared</span>';
+      html += '</header><div class="world-levels">';
+      for (const level of levels) {
+        const unlocked = snap.unlocked.indexOf(level.id) >= 0;
+        const completed = snap.completed.indexOf(level.id) >= 0;
+        const current = level.id === state.levelId;
+        const last = level.id === snap.lastPlayed;
+        const cls = ['level-card', 'theme-' + level.theme];
+        if (!unlocked) cls.push('locked');
+        if (completed) cls.push('completed');
+        if (current) cls.push('current');
+        if (last) cls.push('last-played');
+        const stateText = !unlocked ? 'Locked' : completed ? '✓ Cleared' : current ? 'Selected' : 'Open';
+        const aria = 'Lv. ' + level.id + ' ' + level.name + (unlocked ? (completed ? ', cleared, replay' : ', ready') : ', locked');
+        let pips = '';
+        for (let d = 1; d <= 5; d++) pips += '<i class="diff-pip' + (d <= level.difficulty ? ' on' : '') + '"></i>';
+        html += '<button class="' + cls.join(' ') + '" type="button" data-level="' + level.id + '"' + (unlocked ? '' : ' disabled') + ' aria-label="' + aria + '">';
+        html += '<span class="level-top"><span class="level-code">Lv. ' + level.id + '</span><span class="level-state">' + stateText + '</span></span>';
+        html += '<span class="level-emblem" aria-hidden="true">' + levelEmblem(level) + '</span>';
+        html += '<strong class="level-name">' + level.name + '</strong>';
+        html += '<span class="level-route">' + level.route + '</span>';
+        html += '<span class="level-foot"><span class="level-waves">15 waves</span><span class="level-diff" aria-label="Difficulty ' + level.difficulty + ' of 5">' + pips + '</span></span>';
+        if (last && unlocked) html += '<span class="level-resume">Last played</span>';
+        html += '</button>';
+      }
+      html += '</div></section>';
+    }
+    el.mapWorlds.innerHTML = html;
+    const cards = el.mapWorlds.querySelectorAll('.level-card');
+    for (const card of cards) {
+      card.addEventListener('click', () => {
+        if (card.disabled) return;
+        Sfx.unlock();
+        Sfx.click();
+        startLevel(card.dataset.level, false);
+      });
+    }
+  }
+
+  function openMap() {
+    if (!el.mapOverlay || mapUi.open) return;
+    if (skillsUi.open) closeSkills();
+    Sfx.unlock();
+    Sfx.click();
+    mapUi.open = true;
+    mapUi.fromPaused = state.phase === 'playing' && state.paused;
+    if (state.phase === 'playing' && !state.paused) setPaused(true);
+    renderMap();
+    el.mapOverlay.hidden = false;
+    if (el.mapClose && el.mapClose.focus) el.mapClose.focus({ preventScroll: true });
+  }
+
+  function closeMap(silent) {
+    if (!mapUi.open) return;
+    mapUi.open = false;
+    el.mapOverlay.hidden = true;
+    if (!silent) Sfx.click();
+    if (state.phase === 'playing' && state.paused && !mapUi.fromPaused) setPaused(false);
+  }
+
   function bindEvents() {
     canvas.addEventListener('pointerdown', (ev) => {
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
@@ -2059,8 +2257,17 @@
     el.startBtn.addEventListener('click', () => {
       Sfx.unlock();
       Sfx.click();
-      startRun(false);
+      openMap();
     });
+    if (el.mapBtn) el.mapBtn.addEventListener('click', openMap);
+    if (el.pauseMapBtn) el.pauseMapBtn.addEventListener('click', openMap);
+    if (el.resultMapBtn) el.resultMapBtn.addEventListener('click', openMap);
+    if (el.mapClose) el.mapClose.addEventListener('click', () => closeMap(false));
+    if (el.mapOverlay) {
+      el.mapOverlay.addEventListener('click', (ev) => {
+        if (ev.target === el.mapOverlay) closeMap(false);
+      });
+    }
     el.waveBtn.addEventListener('click', () => {
       if (state.phase !== 'playing' || state.paused || state.waveActive) return;
       Sfx.unlock();
@@ -2133,23 +2340,32 @@
     el.resultBtn.addEventListener('click', () => {
       Sfx.unlock();
       Sfx.click();
+      const wantsNext = el.resultBtn.dataset.action === 'next' && state.nextLevelId
+        && (!Progress || Progress.isUnlocked(state.nextLevelId));
+      if (wantsNext && startLevel(state.nextLevelId, false)) return;
       startRun(false);
     });
 
     window.addEventListener('keydown', (ev) => {
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const key = ev.key;
+      if (mapUi.open) {
+        if (key === 'Escape' || key === 'l' || key === 'L') { ev.preventDefault(); closeMap(false); }
+        return;
+      }
       if (skillsUi.open) {
         if (key === 'Escape' || key === 's' || key === 'S') { ev.preventDefault(); closeSkills(); }
         return;
       }
       if (state.phase === 'menu') {
         if (key === 's' || key === 'S') { ev.preventDefault(); openSkills(); return; }
+        if (key === 'l' || key === 'L') { ev.preventDefault(); openMap(); return; }
         if (key === 'Enter' || key === ' ') { ev.preventDefault(); el.startBtn.click(); }
         return;
       }
       if (state.phase === 'won' || state.phase === 'lost') {
         if (key === 's' || key === 'S') { ev.preventDefault(); openSkills(); return; }
+        if (key === 'l' || key === 'L') { ev.preventDefault(); openMap(); return; }
         if ((key === 'Enter' || key === ' ') && !el.resultOverlay.hidden) { ev.preventDefault(); el.resultBtn.click(); }
         return;
       }
@@ -2177,6 +2393,9 @@
       } else if (k === 's') {
         ev.preventDefault();
         openSkills();
+      } else if (k === 'l') {
+        ev.preventDefault();
+        openMap();
       } else if (k === '1' || k === '2' || k === '3') {
         if (!state.paused) toggleBuild(L.TOWER_ORDER[Number(k) - 1]);
       } else if (k === 'enter' || k === ' ') {
@@ -2228,6 +2447,9 @@
 
   function init() {
     cacheElements();
+    if (Progress) state.levelId = Progress.getLastPlayed();
+    if (!state.levelId || !L.getLevel(state.levelId)) state.levelId = L.LEVELS[0].id;
+    state.level = L.getLevel(state.levelId);
     buildWaveDots();
     buildCards();
     bindEvents();
@@ -2245,7 +2467,8 @@
   /* Small hook used by automated checks; harmless during normal play. */
   global.__LAIR_DEBUG__ = {
     state,
-    startRun, startWave, placeTower, upgradeSelected, sellSelected, selectTower, deselectTower, toggleBuild,
+    startRun, startLevel, startWave, placeTower, upgradeSelected, sellSelected, selectTower, deselectTower, toggleBuild,
+    openMap, closeMap, renderMap, mapUi, progress: Progress,
     setPaused, showResult, startWaveDebug: startWave,
     openSkills, closeSkills, renderSkills, upgradeSkill, skillsUi, towerStats,
     triggerSpell, castMeteor, castFrostNova, SPELL_DEFS,
