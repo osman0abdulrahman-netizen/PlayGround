@@ -14,6 +14,11 @@
   const SPEEDS = [1, 2, 3];
   const MAX_PARTICLES = 480;
 
+  const SPELL_DEFS = {
+    meteor: { key: 'meteor', name: 'Meteor Storm', cooldown: 26, radius: 1.6, strikeRadius: 0.95, strikes: 9, scatter: 0.95 },
+    frost: { key: 'frost', name: 'Frost Nova', cooldown: 30, freeze: 3 }
+  };
+
   const state = {
     phase: 'menu', paused: false, speed: 1, booted: false,
     layoutKey: null, layout: null, board: null,
@@ -23,6 +28,7 @@
     wave: 1, waveActive: false, schedule: [], waveTotal: 0, waveResolved: 0, spawnIndex: 0, waveElapsed: 0,
     enemies: [], towers: [], towerByCell: new Map(), projectiles: [], particles: [], floats: [], eggs: [],
     buildType: null, selectedTower: null, hoverCell: null,
+    spellCooldowns: { meteor: 0, frost: 0 }, spellTargeting: null, meteorStrikes: [], frostFlash: 0,
     shake: 0, dangerFlash: 0, overTimer: 0
   };
 
@@ -139,6 +145,15 @@
     el.skillUpgradeLabel = $('skill-upgrade-label');
     el.skillUpgradeCost = $('skill-upgrade-cost');
     el.skillUpgradeNote = $('skill-upgrade-note');
+    el.spellBar = $('spell-bar');
+    el.spellMeteor = $('spell-meteor');
+    el.spellFrost = $('spell-frost');
+    el.spellMeteorStatus = $('spell-meteor-status');
+    el.spellFrostStatus = $('spell-frost-status');
+    el.spellMeteorTimer = $('spell-meteor-timer');
+    el.spellFrostTimer = $('spell-frost-timer');
+    el.spellMeteorCd = $('spell-meteor-cd');
+    el.spellFrostCd = $('spell-frost-cd');
   }
 
   /* ------------------------------------------------------------------ */
@@ -229,6 +244,10 @@
     state.enemies = []; state.towers = []; state.towerByCell = new Map();
     state.projectiles = []; state.particles = []; state.floats = [];
     state.buildType = null; state.selectedTower = null; state.hoverCell = null;
+    state.spellCooldowns = { meteor: 0, frost: 0 };
+    state.spellTargeting = null;
+    state.meteorStrikes = [];
+    state.frostFlash = 0;
     state.shake = 0; state.dangerFlash = 0;
     state.eggs = makeEggs();
     el.towerPanel.hidden = true;
@@ -286,7 +305,7 @@
       slowResist: Math.min(0.85, def.slowResist + (elite ? 0.2 : 0)),
       poisonResist: Math.min(0.85, def.poisonResist + (elite ? 0.15 : 0)),
       dist: 0, dir: 1, x: p.x, y: p.y, angle: p.angle, age: 0, walk: Math.random() * 6,
-      slowT: 0, slowAmt: 0, poisonT: 0, poisonDps: 0, hitFlash: 0,
+      slowT: 0, slowAmt: 0, poisonT: 0, poisonDps: 0, hitFlash: 0, freezeT: 0,
       carrying: null, waiting: false, dead: false, escaped: false,
       lane: isBoss ? 0 : rand(-0.34, 0.34)
     };
@@ -329,6 +348,10 @@
         e.poisonT -= dt;
         damageEnemy(e, e.poisonDps * dt, 'poison');
         if (e.dead) continue;
+      }
+      if (e.freezeT > 0) {
+        e.freezeT = Math.max(0, e.freezeT - dt);
+        continue;
       }
 
       let sp = e.baseSpeed * e.speedJitter * (e.carrying ? (L.CARRY_SPEED || 0.8) : 1);
@@ -581,7 +604,7 @@
     if (!t || state.phase !== 'playing') return;
     const def = TT[t.type];
     const lvl = def.levels[t.level - 1];
-    if (!lvl || t.level >= def.levels.length) return;
+    if (!lvl || t.level >= def.levels.length) { deny('This dragon is already at maximum level.'); return; }
     const cost = lvl.upgradeCost;
     if (state.gold < cost) { deny('Not enough gold to upgrade (' + cost + ' needed).'); return; }
     state.gold -= cost;
@@ -880,6 +903,248 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Active dragon spells                                                */
+  /* ------------------------------------------------------------------ */
+  function meteorDamage() {
+    return Math.round(95 + 68 * (state.wave - 1));
+  }
+
+  function triggerSpell(kind) {
+    if (state.phase !== 'playing' || state.paused) return false;
+    if (kind === 'frost') {
+      Sfx.unlock();
+      return castFrostNova();
+    }
+    if (kind !== 'meteor') return false;
+    Sfx.unlock();
+    if ((state.spellCooldowns.meteor || 0) > 0) {
+      Sfx.error();
+      showToast('Meteor Storm is recharging — ' + Math.ceil(state.spellCooldowns.meteor) + 's remaining.', 'danger', 1500);
+      return false;
+    }
+    if (state.spellTargeting === 'meteor') {
+      state.spellTargeting = null;
+      Sfx.click();
+      syncHud(true);
+      return false;
+    }
+    state.spellTargeting = 'meteor';
+    state.buildType = null;
+    deselectTower();
+    Sfx.select();
+    showToast('Tap the path to call down the Meteor Storm.', 'info', 1800);
+    syncHud(true);
+    return true;
+  }
+
+  function castMeteor(x, y) {
+    if (state.phase !== 'playing' || state.paused) return false;
+    if ((state.spellCooldowns.meteor || 0) > 0) { Sfx.error(); return false; }
+    const def = SPELL_DEFS.meteor;
+    const layout = state.layout;
+    if (!layout) return false;
+    state.spellCooldowns.meteor = def.cooldown;
+    state.spellTargeting = null;
+    state.buildType = null;
+    const dmg = meteorDamage();
+    for (let i = 0; i < def.strikes; i++) {
+      const ang = rand(0, TAU);
+      const rad = Math.sqrt(Math.random()) * def.scatter;
+      const tx = clamp(x + Math.cos(ang) * rad, 0.3, layout.cols - 0.3);
+      const ty = clamp(y + Math.sin(ang) * rad, 0.3, layout.rows - 0.3);
+      const delay = 0.16 + i * 0.082 + rand(0, 0.075);
+      state.meteorStrikes.push({
+        x: tx, y: ty, delay, total: delay,
+        startX: tx + rand(-1.5, 1.5), startY: ty - rand(5.4, 7.4),
+        radius: def.strikeRadius, dmg, seed: rand(0, 10)
+      });
+    }
+    addFloat(x, Math.max(0.45, y - 0.55), 'Meteor Storm', '#ffb347', 0.36, 1.15);
+    state.shake = Math.min(0.6, state.shake + 0.08);
+    Sfx.meteorCast();
+    showToast('Meteor Storm rains down!', 'info', 1400);
+    syncHud(true);
+    return true;
+  }
+
+  function castFrostNova() {
+    if (state.phase !== 'playing' || state.paused) return false;
+    if ((state.spellCooldowns.frost || 0) > 0) {
+      Sfx.error();
+      showToast('Frost Nova is recharging — ' + Math.ceil(state.spellCooldowns.frost) + 's remaining.', 'danger', 1500);
+      return false;
+    }
+    const def = SPELL_DEFS.frost;
+    let count = 0;
+    for (const e of state.enemies) {
+      if (e.dead || e.escaped) continue;
+      e.freezeT = Math.max(e.freezeT || 0, def.freeze);
+      fxShards(e.x, e.y - 0.12, '#c8f3ff', 4, 1.25, 0.42);
+      if (count < 12) fxRing(e.x, e.y, '#8fe6ff', 0.24 + e.radius * 0.5, 0.36, 0.045);
+      count++;
+    }
+    if (count === 0) {
+      Sfx.error();
+      showToast('No invaders on the path to freeze.', 'danger', 1500);
+      return false;
+    }
+    state.spellCooldowns.frost = def.cooldown;
+    state.spellTargeting = null;
+    state.frostFlash = 1;
+    state.shake = Math.min(0.55, state.shake + 0.16);
+    Sfx.frostNova();
+    showToast('Frost Nova froze ' + count + (count === 1 ? ' invader' : ' invaders') + ' for ' + def.freeze + ' seconds!', 'ice', 1900);
+    syncHud(true);
+    return true;
+  }
+
+  function impactMeteor(s) {
+    for (const e of state.enemies) {
+      if (e.dead || e.escaped) continue;
+      const dx = e.x - s.x, dy = e.y - s.y;
+      const rr = s.radius + e.radius * 0.6;
+      if (dx * dx + dy * dy <= rr * rr) damageEnemy(e, s.dmg, 'fire');
+    }
+    fxRing(s.x, s.y, '#ffd36c', s.radius * 0.72, 0.42, 0.085);
+    fxRing(s.x, s.y, '#ff7a3c', s.radius * 1.04, 0.36, 0.06);
+    fxSmoke(s.x, s.y, '#ff9a4d', 0.3, 7, 1.1, 0.55);
+    fxEmbers(s.x, s.y, '#ffd36c', 9, 2.4, 0.55);
+    fxStars(s.x, s.y, '#fff0c0', 5, 2.0, 0.3);
+    state.shake = Math.min(0.85, state.shake + 0.13);
+    Sfx.explosion(0.82, 'fire');
+  }
+
+  function updateSpells(dt) {
+    const cds = state.spellCooldowns;
+    if (cds.meteor > 0) cds.meteor = Math.max(0, cds.meteor - dt);
+    if (cds.frost > 0) cds.frost = Math.max(0, cds.frost - dt);
+    if (!state.meteorStrikes.length) return;
+    for (let i = state.meteorStrikes.length - 1; i >= 0; i--) {
+      const s = state.meteorStrikes[i];
+      s.delay -= dt;
+      if (s.delay <= 0) {
+        impactMeteor(s);
+        state.meteorStrikes.splice(i, 1);
+      }
+    }
+  }
+
+  function drawSpellGroundFx(c, time) {
+    if (state.phase !== 'playing') return;
+    if (state.spellTargeting === 'meteor' && state.hoverCell) {
+      const def = SPELL_DEFS.meteor;
+      const gx = state.hoverCell.c + 0.5, gy = state.hoverCell.r + 0.5;
+      c.save();
+      c.strokeStyle = 'rgba(255,180,80,' + (0.66 + 0.24 * Math.sin(time * 7)) + ')';
+      c.lineWidth = 0.055;
+      c.setLineDash([0.18, 0.12]);
+      c.lineDashOffset = -time * 0.7;
+      c.beginPath(); c.arc(gx, gy, def.radius, 0, TAU); c.stroke();
+      c.setLineDash([]);
+      c.beginPath(); c.arc(gx, gy, 0.24, 0, TAU); c.stroke();
+      c.beginPath();
+      c.moveTo(gx - 0.38, gy); c.lineTo(gx + 0.38, gy);
+      c.moveTo(gx, gy - 0.38); c.lineTo(gx, gy + 0.38);
+      c.stroke();
+      c.restore();
+    }
+    for (const s of state.meteorStrikes) {
+      const p = clamp(1 - s.delay / s.total, 0, 1);
+      c.save();
+      c.globalAlpha = 0.25 + p * 0.58;
+      c.strokeStyle = '#ff8a3c';
+      c.lineWidth = 0.055;
+      c.setLineDash([0.16, 0.11]);
+      c.lineDashOffset = time * 1.3;
+      c.beginPath(); c.arc(s.x, s.y, s.radius, 0, TAU); c.stroke();
+      c.setLineDash([]);
+      c.globalAlpha = 0.1 + p * 0.4;
+      c.fillStyle = '#ff6a2c';
+      c.beginPath(); c.arc(s.x, s.y, s.radius * (0.3 + p * 0.7), 0, TAU); c.fill();
+      c.restore();
+    }
+  }
+
+  function drawMeteors(c, time) {
+    if (!state.meteorStrikes.length) return;
+    for (const s of state.meteorStrikes) {
+      const p = clamp(1 - s.delay / s.total, 0, 1);
+      const e = p * p;
+      const x = lerp(s.startX, s.x, e);
+      const y = lerp(s.startY, s.y, e);
+      const dx = s.x - s.startX, dy = s.y - s.startY;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      for (let i = 5; i >= 1; i--) {
+        const k = i * (0.16 + e * 0.1);
+        const tx = x - ux * k, ty = y - uy * k;
+        const r = 0.14 + (1 - i / 5) * 0.16;
+        const g = c.createRadialGradient(tx, ty, 0, tx, ty, r);
+        g.addColorStop(0, 'rgba(255,196,96,0.78)');
+        g.addColorStop(0.5, 'rgba(255,110,40,0.42)');
+        g.addColorStop(1, 'rgba(255,60,20,0)');
+        c.fillStyle = g;
+        c.beginPath(); c.arc(tx, ty, r, 0, TAU); c.fill();
+      }
+      const core = 0.25 + Math.sin(time * 31 + s.seed) * 0.03;
+      const g = c.createRadialGradient(x, y, 0, x, y, core * 2.2);
+      g.addColorStop(0, '#fff7d0');
+      g.addColorStop(0.34, '#ffd36c');
+      g.addColorStop(0.68, '#ff7a2c');
+      g.addColorStop(1, 'rgba(255,70,20,0)');
+      c.fillStyle = g;
+      c.beginPath(); c.arc(x, y, core * 2.2, 0, TAU); c.fill();
+      c.restore();
+    }
+  }
+
+  function updateSpellButton(kind, btn, statusEl, timerEl, cdEl) {
+    if (!btn) return;
+    const def = SPELL_DEFS[kind];
+    const cd = Math.max(0, state.spellCooldowns[kind] || 0);
+    const cooling = cd > 0.001;
+    const targeting = kind === 'meteor' && state.spellTargeting === 'meteor';
+    btn.classList.toggle('cooling', cooling);
+    btn.classList.toggle('ready', !cooling);
+    btn.classList.toggle('targeting', targeting);
+    btn.disabled = cooling || state.paused || state.phase !== 'playing';
+    if (cdEl) {
+      const pct = cooling ? Math.round((cd / def.cooldown) * 1000) / 10 : 0;
+      const key = String(pct);
+      if (cdEl.dataset.pct !== key) {
+        cdEl.dataset.pct = key;
+        cdEl.style.setProperty('--cd', key);
+      }
+    }
+    const secs = cooling ? Math.ceil(cd) : 0;
+    const timerText = cooling ? secs + 's' : '';
+    if (timerEl && timerEl.textContent !== timerText) timerEl.textContent = timerText;
+    let status;
+    if (cooling) status = 'Recharging';
+    else if (targeting) status = 'Tap the path';
+    else status = 'Ready';
+    if (statusEl && statusEl.textContent !== status) statusEl.textContent = status;
+    const label = def.name + ' — ' + (cooling ? secs + ' second cooldown' : targeting ? 'select a target on the path' : 'ready');
+    if (btn.getAttribute('aria-label') !== label) {
+      btn.setAttribute('aria-label', label);
+      btn.title = def.name + ' (' + (kind === 'meteor' ? 'Q' : 'E') + ') — ' + (cooling
+        ? 'ready in ' + secs + 's'
+        : kind === 'meteor' ? 'tap the path to rain fireballs' : 'freeze all invaders for 3 seconds');
+    }
+  }
+
+  function syncSpellUi() {
+    if (!el.spellBar) return;
+    const show = state.phase === 'playing';
+    if (el.spellBar.hidden === show) el.spellBar.hidden = !show;
+    if (!show) return;
+    updateSpellButton('meteor', el.spellMeteor, el.spellMeteorStatus, el.spellMeteorTimer, el.spellMeteorCd);
+    updateSpellButton('frost', el.spellFrost, el.spellFrostStatus, el.spellFrostTimer, el.spellFrostCd);
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Effects: particles & floating texts                                 */
   /* ------------------------------------------------------------------ */
   function pushParticle(p) {
@@ -985,6 +1250,7 @@
     if (!live) { updateTowerFx(dt); return; }
     updateWave(dt);
     updateEnemies(dt);
+    if (state.phase === 'playing') updateSpells(dt);
     cleanupEnemies();
     if (state.phase !== 'playing') return;
     updateTowers(dt);
@@ -993,6 +1259,7 @@
     checkWaveDone();
     state.shake = Math.max(0, state.shake - dt * 1.9);
     state.dangerFlash = Math.max(0, state.dangerFlash - dt * 1.15);
+    state.frostFlash = Math.max(0, state.frostFlash - dt * 1.35);
   }
 
   /* ------------------------------------------------------------------ */
@@ -1007,6 +1274,8 @@
     state.waveActive = false;
     state.paused = false;
     state.buildType = null;
+    state.spellTargeting = null;
+    state.meteorStrikes.length = 0;
     deselectTower();
     if (!state.legacyBanked) {
       state.legacyBanked = true;
@@ -1111,6 +1380,9 @@
       }
     }
 
+    // spell targeting reticle & meteor impact warnings
+    drawSpellGroundFx(c, time);
+
     // selected / hovered tower range
     if (state.selectedTower && state.phase === 'playing' && state.towers.indexOf(state.selectedTower) >= 0) {
       const t = state.selectedTower;
@@ -1140,7 +1412,7 @@
       const e = enemies[i];
       Units.drawEnemy(c, {
         type: e.type, x: e.x, y: e.y, angle: e.angle, radius: e.radius, elite: e.elite, boss: e.boss, age: e.age,
-        walk: e.walk, time, waiting: e.waiting, slow: e.slowT > 0, poison: e.poisonT > 0,
+        walk: e.walk, time, waiting: e.waiting, slow: e.slowT > 0, poison: e.poisonT > 0, frozen: e.freezeT > 0,
         hitFlash: e.hitFlash, carryPalette: e.carrying ? e.carrying.pal : null
       });
       if (e.hp < e.maxHp - 0.5 || e.carrying || e.elite || e.boss || e.waiting) {
@@ -1162,6 +1434,9 @@
 
     // projectiles
     for (let i = 0; i < state.projectiles.length; i++) Units.drawProjectile(c, state.projectiles[i], time);
+
+    // descending meteors
+    drawMeteors(c, time);
 
     // particles
     for (let i = 0; i < state.particles.length; i++) Units.drawParticle(c, state.particles[i]);
@@ -1197,6 +1472,25 @@
       g.addColorStop(1, 'rgba(255,28,52,' + a + ')');
       c.fillStyle = g;
       c.fillRect(0, 0, W, H);
+    }
+
+    // frost nova screen flash & expanding ring
+    if (state.frostFlash > 0.01) {
+      const f = state.frostFlash;
+      const fg = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.12, W / 2, H / 2, Math.max(W, H) * 0.72);
+      fg.addColorStop(0, 'rgba(180,240,255,0)');
+      fg.addColorStop(0.62, 'rgba(130,220,255,' + (0.16 * f) + ')');
+      fg.addColorStop(1, 'rgba(170,242,255,' + (0.46 * f) + ')');
+      c.fillStyle = fg;
+      c.fillRect(0, 0, W, H);
+      const t = 1 - f;
+      c.save();
+      c.strokeStyle = 'rgba(216,250,255,' + (f * 0.82) + ')';
+      c.lineWidth = 2 + f * 7;
+      c.beginPath();
+      c.arc(W / 2, H / 2, t * Math.max(W, H) * 0.62, 0, TAU);
+      c.stroke();
+      c.restore();
     }
   }
 
@@ -1271,6 +1565,7 @@
 
   function selectTower(t) {
     if (state.buildType) state.buildType = null;
+    if (state.spellTargeting) state.spellTargeting = null;
     state.selectedTower = t;
     ui.panelKey = null;
     ui.panelAfford = null;
@@ -1428,7 +1723,7 @@
     } else if (state.selectedTower) {
       note = state.selectedTower.level >= TT[state.selectedTower.type].levels.length
         ? 'This dragon has reached <b>maximum power</b>. Sell it to recover 70% of your gold.'
-        : 'Tap <b>Upgrade</b> to strengthen this dragon, or <b>Sell</b> to recover 70% of its gold.';
+        : 'Tap the dragon again or press <b>Upgrade</b> to strengthen it, or <b>Sell</b> to recover 70% of its gold.';
     } else if (state.phase === 'playing' && !state.waveActive) {
       note = 'Place your dragons, then press <b>Start Wave ' + state.wave + '</b> when ready.';
     } else {
@@ -1440,10 +1735,13 @@
     }
 
     refreshTowerPanel();
+    syncSpellUi();
 
     let cursor = 'default';
     if (state.phase === 'playing' && !state.paused) {
-      if (state.buildType) {
+      if (state.spellTargeting === 'meteor') {
+        cursor = 'crosshair';
+      } else if (state.buildType) {
         const hc = state.hoverCell;
         cursor = hc && state.layout.buildable.has(cellKey(hc.c, hc.r)) && !towerAt(hc.c, hc.r) ? 'copy' : 'crosshair';
       } else if (state.hoverCell && towerAt(state.hoverCell.c, state.hoverCell.r)) {
@@ -1488,7 +1786,18 @@
   function handleTap(clientX, clientY) {
     if (state.phase !== 'playing' || state.paused) return;
     Sfx.unlock();
-    const cell = cellFromWorld(worldFromEvent(clientX, clientY));
+    const world = worldFromEvent(clientX, clientY);
+    const layout = state.layout;
+    if (state.spellTargeting === 'meteor') {
+      if (layout && world.x >= 0 && world.y >= 0 && world.x <= layout.cols && world.y <= layout.rows) {
+        castMeteor(world.x, world.y);
+      } else {
+        Sfx.error();
+        showToast('Choose a spot inside the dungeon for the Meteor Storm.', 'danger', 1600);
+      }
+      return;
+    }
+    const cell = cellFromWorld(world);
     if (!cell) {
       if (!state.buildType && state.selectedTower) { deselectTower(); Sfx.click(); syncHud(true); }
       return;
@@ -1503,7 +1812,11 @@
       syncHud(true);
       return;
     }
-    if (tower) { selectTower(tower); return; }
+    if (tower) {
+      if (state.selectedTower === tower) upgradeSelected();
+      else selectTower(tower);
+      return;
+    }
     if (state.selectedTower) { deselectTower(); Sfx.click(); syncHud(true); }
   }
 
@@ -1511,6 +1824,7 @@
     if (state.phase !== 'playing' || state.paused) return;
     const def = TT[type];
     if (!def) return;
+    state.spellTargeting = null;
     if (state.buildType === type) {
       state.buildType = null;
       Sfx.click();
@@ -1540,6 +1854,7 @@
     el.pauseBtn.title = state.paused ? 'Resume (P)' : 'Pause (P)';
     if (state.paused) {
       state.hoverCell = null;
+      state.spellTargeting = null;
       if (el.resumeBtn && el.resumeBtn.focus) el.resumeBtn.focus({ preventScroll: true });
     }
     syncHud(true);
@@ -1728,7 +2043,8 @@
     canvas.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
       if (state.phase !== 'playing') return;
-      if (state.buildType) { state.buildType = null; Sfx.click(); }
+      if (state.spellTargeting) { state.spellTargeting = null; Sfx.click(); }
+      else if (state.buildType) { state.buildType = null; Sfx.click(); }
       else if (state.selectedTower) { deselectTower(); Sfx.click(); }
       syncHud(true);
     });
@@ -1766,6 +2082,8 @@
       if (!next) Sfx.click();
     });
 
+    if (el.spellMeteor) el.spellMeteor.addEventListener('click', () => { Sfx.unlock(); triggerSpell('meteor'); });
+    if (el.spellFrost) el.spellFrost.addEventListener('click', () => { Sfx.unlock(); triggerSpell('frost'); });
     if (el.skillsBtn) el.skillsBtn.addEventListener('click', openSkills);
     if (el.introSkillsBtn) el.introSkillsBtn.addEventListener('click', openSkills);
     if (el.pauseSkillsBtn) el.pauseSkillsBtn.addEventListener('click', openSkills);
@@ -1838,10 +2156,17 @@
       if (state.phase !== 'playing') return;
       const k = key.toLowerCase();
       if (k === 'escape') {
-        if (state.paused) setPaused(false);
+        if (state.spellTargeting) { state.spellTargeting = null; Sfx.click(); syncHud(true); }
+        else if (state.paused) setPaused(false);
         else if (state.buildType) { state.buildType = null; syncHud(true); }
         else if (state.selectedTower) { deselectTower(); syncHud(true); }
         else setPaused(true);
+      } else if (k === 'q') {
+        ev.preventDefault();
+        triggerSpell('meteor');
+      } else if (k === 'e') {
+        ev.preventDefault();
+        triggerSpell('frost');
       } else if (k === 'p') {
         ev.preventDefault();
         togglePause();
@@ -1923,6 +2248,7 @@
     startRun, startWave, placeTower, upgradeSelected, sellSelected, selectTower, deselectTower, toggleBuild,
     setPaused, showResult, startWaveDebug: startWave,
     openSkills, closeSkills, renderSkills, upgradeSkill, skillsUi, towerStats,
+    triggerSpell, castMeteor, castFrostNova, SPELL_DEFS,
     simulateTick(dt) { simulate(dt || 1 / 60, state.phase === 'playing' && !state.paused); },
     syncHud() { syncHud(true); }
   };

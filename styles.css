@@ -83,6 +83,7 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
   height: 100vh;
   height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
   isolation: isolate;
@@ -349,8 +350,81 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
 .dock-note { flex: 0 1 262px; display: flex; align-items: center; gap: 10px; padding: 8px 4px 8px 8px; color: #b7a9d2; min-width: 0; }
 .dock-note-icon { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 9px; background: rgba(255, 205, 120, 0.1); border: 1px solid rgba(255, 205, 120, 0.2); color: #ffd071; }
 .dock-note-icon svg { width: 18px; height: 18px; }
-.dock-note p { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.4; }
+.dock-note p { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.4; min-width: 0; overflow-wrap: break-word; }
 .dock-note b { color: #ffe0a0; font-weight: 800; }
+
+/* Active dragon spells */
+.spell-bar { display: flex; align-items: stretch; gap: 8px; flex: 0 0 auto; }
+.spell-btn {
+  --sc: #ff8a3c;
+  --sc2: #ffd36c;
+  position: relative;
+  width: 124px;
+  min-height: 72px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 8px 7px 7px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--sc) 46%, rgba(255, 255, 255, 0.08));
+  background: linear-gradient(165deg, color-mix(in srgb, var(--sc) 20%, rgba(22, 16, 34, 0.96)), rgba(10, 8, 17, 0.97) 72%);
+  color: #f5edff;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px rgba(0, 0, 0, 0.26);
+  transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s, filter 0.12s;
+}
+.spell-btn.meteor { --sc: #ff8a3c; --sc2: #ffd36c; }
+.spell-btn.frost { --sc: #68d8ff; --sc2: #d9f8ff; }
+.spell-btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(120% 120% at 10% 45%, color-mix(in srgb, var(--sc) 26%, transparent), transparent 60%);
+  opacity: 0.7; pointer-events: none;
+}
+.spell-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--sc);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32), 0 0 18px color-mix(in srgb, var(--sc) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.spell-btn:active:not(:disabled) { transform: translateY(0) scale(0.985); }
+.spell-btn.ready { border-color: color-mix(in srgb, var(--sc) 60%, rgba(255, 255, 255, 0.12)); }
+.spell-btn.targeting {
+  border-color: var(--sc);
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px var(--sc), 0 0 24px color-mix(in srgb, var(--sc) 46%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.spell-btn.cooling { cursor: default; filter: saturate(0.55) brightness(0.78); }
+.spell-btn:disabled { cursor: default; }
+.spell-icon-wrap { position: relative; width: 42px; height: 42px; flex: none; display: grid; place-items: center; }
+.spell-icon {
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  color: var(--sc2);
+  background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--sc) 55%, #fff 8%), color-mix(in srgb, var(--sc) 25%, #120c1f) 62%, #0b0814 100%);
+  border: 1px solid color-mix(in srgb, var(--sc) 52%, transparent);
+  box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.22), inset 0 -4px 8px rgba(0, 0, 0, 0.4), 0 3px 10px rgba(0, 0, 0, 0.35), 0 0 14px color-mix(in srgb, var(--sc) 24%, transparent);
+}
+.spell-icon svg { width: 27px; height: 27px; display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+.spell-cd {
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(rgba(5, 4, 12, 0.78) calc(var(--cd, 0) * 1%), transparent 0);
+  pointer-events: none;
+}
+.spell-timer {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-weight: 800; font-size: 14px;
+  color: #fff8e6; letter-spacing: 0.01em;
+  text-shadow: 0 1px 4px #000, 0 0 8px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+.spell-info { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.spell-name { font-family: var(--font-display); font-weight: 800; font-size: 11.5px; line-height: 1.12; letter-spacing: 0.01em; color: #fff1d6; }
+.spell-status { font-size: 9.5px; font-weight: 800; letter-spacing: 0.055em; text-transform: uppercase; color: color-mix(in srgb, var(--sc2) 82%, #fff); }
+.spell-btn.cooling .spell-status { color: #b9add1; }
+.spell-btn.targeting .spell-status { color: #ffd36c; }
 
 /* ==========================================================================
    TOWER PANEL
@@ -415,6 +489,7 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
 #toast.danger { border-color: rgba(255, 100, 110, 0.68); color: #ffc9cc; background: rgba(36, 10, 18, 0.96); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 26px rgba(255, 60, 80, 0.24); }
 #toast.gold { border-color: rgba(255, 210, 120, 0.68); color: #ffe49b; }
 #toast.info { border-color: rgba(160, 200, 255, 0.48); color: #cfe4ff; }
+#toast.ice { border-color: rgba(130, 225, 255, 0.62); color: #d6f8ff; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), 0 0 24px rgba(90, 205, 255, 0.2); }
 
 #banner {
   position: absolute; left: 50%; top: 16%;
@@ -852,7 +927,7 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
 /* ==========================================================================
    RESPONSIVE — TABLETS / SMALL DESKTOPS
    ========================================================================== */
-@media (max-width: 1240px) {
+@media (max-width: 1399px) {
   .dock-note { display: none; }
 }
 @media (max-width: 1040px) and (min-width: 701px) {
@@ -876,12 +951,28 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
   .tower-card { min-height: 66px; padding: 7px 9px 7px 7px; gap: 8px; }
   .tower-portrait { width: 52px; height: 52px; border-radius: 12px; }
   .tower-name { font-size: 13px; }
+  .spell-btn { width: 96px; min-height: 66px; padding: 5px 6px 5px 5px; gap: 6px; border-radius: 14px; }
+  .spell-icon-wrap { width: 36px; height: 36px; }
+  .spell-icon svg { width: 23px; height: 23px; }
+  .spell-name { font-size: 10px; }
+  .spell-status { font-size: 8.5px; letter-spacing: 0.04em; }
+  .spell-timer { font-size: 12px; }
   .wave-btn { min-width: 204px; padding: 8px 12px 8px 10px; }
   .wave-btn-icon { width: 34px; height: 34px; }
   .wave-btn-text strong { font-size: 14px; }
   .wave-btn-text small { font-size: 10px; }
   #dock { padding: 8px 12px 10px; gap: 9px; }
   .tower-cards { gap: 8px; }
+}
+
+@media (min-width: 701px) and (max-width: 900px) {
+  .spell-btn { width: 64px; padding: 5px; justify-content: center; }
+  .spell-btn .spell-info { display: none; }
+  .spell-icon-wrap { width: 42px; height: 42px; }
+}
+@media (min-width: 701px) and (max-width: 900px) and (max-height: 560px) and (orientation: landscape) {
+  .spell-btn { width: 48px; min-height: 50px; padding: 5px; }
+  .spell-icon-wrap { width: 34px; height: 34px; }
 }
 
 /* ==========================================================================
@@ -932,6 +1023,14 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
   .wave-btn-text strong { font-size: 13px; }
   .wave-btn-text small { font-size: 10.5px; }
   .tower-cards { order: 2; gap: 7px; width: 100%; }
+  .spell-bar { order: 3; width: 100%; gap: 7px; min-width: 0; }
+  .spell-btn { flex: 1 1 0; width: auto; min-width: 0; min-height: 48px; padding: 5px 9px 5px 6px; gap: 8px; border-radius: 13px; }
+  .spell-icon-wrap { width: 36px; height: 36px; }
+  .spell-icon svg { width: 23px; height: 23px; }
+  .spell-info { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-width: 0; }
+  .spell-name { font-size: 11.5px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .spell-status { font-size: 9px; letter-spacing: 0.03em; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .spell-timer { font-size: 12px; }
   .tower-card { flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 6px 4px 5px; min-height: 0; border-radius: 13px; }
   .tower-portrait { width: 40px; height: 40px; border-radius: 11px; }
   .tower-info { align-items: center; gap: 0; width: 100%; }
@@ -987,6 +1086,9 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
   .brand-text span { display: none; }
   .intro-title { font-size: 36px; }
   .role-chip span { font-size: 9px; }
+  .spell-btn { padding: 5px 7px 5px 5px; gap: 6px; }
+  .spell-name { font-size: 10.5px; }
+  .spell-status { font-size: 8.5px; }
 }
 
 /* ==========================================================================
@@ -1020,6 +1122,14 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
   .tower-cost { font-size: 11.5px; margin-top: 0; }
   .hotkey { display: none; }
   .dock-note { display: none; }
+  .spell-bar { gap: 6px; }
+  .spell-btn { width: 84px; min-height: 50px; padding: 4px 5px 4px 4px; gap: 5px; border-radius: 12px; }
+  .spell-icon-wrap { width: 32px; height: 32px; }
+  .spell-icon svg { width: 20px; height: 20px; }
+  .spell-info { gap: 0; }
+  .spell-name { font-size: 9.5px; }
+  .spell-status { font-size: 8px; letter-spacing: 0.02em; }
+  .spell-timer { font-size: 11px; }
   .tower-panel { bottom: 6px; padding: 7px 9px 8px; width: min(500px, calc(100% - 16px)); }
   .tp-portrait { width: 36px; height: 36px; border-radius: 10px; }
   .tp-desc { display: none; }
@@ -1049,4 +1159,21 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
   .result-stats span { font-size: 7.5px; letter-spacing: 0.08em; }
   .result-stats strong { font-size: 14px; }
   .result-card .btn-primary { grid-column: 1 / -1; justify-self: center; padding: 8px 26px; font-size: 14px; }
+}
+
+/* Short landscape: keep the dock on one compact row at every width */
+@media (max-height: 560px) and (orientation: landscape) {
+  #dock { flex-direction: row; align-items: stretch; }
+  .dock-wave { order: 0; width: auto; }
+  .dock-wave .wave-btn { min-width: 156px; }
+  .tower-cards { order: 0; width: auto; flex: 1 1 0; }
+  .spell-bar { order: 0; width: auto; }
+  .tower-card { flex-direction: row; align-items: center; text-align: left; }
+  .tower-info { align-items: flex-start; width: auto; }
+}
+@media (max-height: 560px) and (orientation: landscape) and (max-width: 900px) {
+  .spell-bar .spell-btn { width: 48px; min-width: 48px; flex: 0 0 48px; padding: 5px; justify-content: center; }
+  .spell-bar .spell-info { display: none; }
+  .spell-bar .spell-icon-wrap { width: 36px; height: 36px; }
+  .spell-bar .spell-icon svg { width: 23px; height: 23px; }
 }

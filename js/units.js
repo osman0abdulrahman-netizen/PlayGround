@@ -1920,17 +1920,37 @@
       ctx.restore();
     }
 
-    // chilling frost ring
-    if (o.slow) {
+    // chilling frost ring (stronger, brighter while frozen solid)
+    if (o.slow || o.frozen) {
       ctx.save();
-      const pulse = 0.72 + Math.sin(time * 5 + walk) * 0.12;
-      ctx.strokeStyle = `rgba(125,226,255,${0.6 * pulse})`;
-      ctx.lineWidth = 0.032;
-      ctx.setLineDash([0.1, 0.08]);
-      ctx.lineDashOffset = time * 0.5;
-      ellipsePath(ctx, x, y + 0.04, 0.32 * S, 0.2 * S, 0);
+      const frozen = !!o.frozen;
+      const pulse = (frozen ? 0.85 : 0.72) + Math.sin(time * (frozen ? 7 : 5) + walk) * (frozen ? 0.16 : 0.12);
+      ctx.strokeStyle = `rgba(${frozen ? '168,240,255' : '125,226,255'},${(frozen ? 0.85 : 0.6) * pulse})`;
+      ctx.lineWidth = frozen ? 0.045 : 0.032;
+      ctx.setLineDash(frozen ? [0.07, 0.055] : [0.1, 0.08]);
+      ctx.lineDashOffset = time * (frozen ? 0.85 : 0.5);
+      ellipsePath(ctx, x, y + 0.04, (frozen ? 0.36 : 0.32) * S, (frozen ? 0.23 : 0.2) * S, 0);
       ctx.stroke();
       ctx.setLineDash([]);
+      if (frozen) {
+        // jagged ice crystals ringing the ground
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.047 + 0.35;
+          const ir = 0.34 * S;
+          const sx = x + Math.cos(a) * ir, sy = y + 0.04 + Math.sin(a) * ir * 0.62;
+          const h = (0.09 + (i % 2) * 0.045) * S;
+          ctx.beginPath();
+          ctx.moveTo(sx - 0.045 * S, sy);
+          ctx.lineTo(sx, sy - h);
+          ctx.lineTo(sx + 0.045 * S, sy);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(178,239,255,0.72)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(236,252,255,0.85)';
+          ctx.lineWidth = 0.014;
+          ctx.stroke();
+        }
+      }
       for (let i = 0; i < 3; i++) {
         const a = time * 1.3 + i * 2.094;
         const sx = x + Math.cos(a) * 0.31 * S, sy = y + 0.04 + Math.sin(a) * 0.19 * S;
@@ -3268,6 +3288,55 @@
       ellipsePath(ctx, x, y - 0.02, (o.boss ? 0.36 : 0.27) * S, (o.boss ? 0.38 : 0.29) * S, 0);
       ctx.fillStyle = '#8fe7ff';
       ctx.fill();
+      ctx.restore();
+    }
+
+    // solid ice shell for Frost Nova victims
+    if (o.frozen) {
+      ctx.save();
+      const bx = x, by = y - 0.02;
+      const bw = (o.boss ? 0.43 : 0.33) * S, bh = (o.boss ? 0.5 : 0.4) * S;
+      const shard = (ox, oy, w, h, rot) => {
+        ctx.save();
+        ctx.translate(bx + ox, by + oy);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        ctx.moveTo(0, -h); ctx.lineTo(w, 0); ctx.lineTo(0, h); ctx.lineTo(-w, 0); ctx.closePath();
+        ctx.fillStyle = 'rgba(150,225,255,0.28)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(224,250,255,0.85)';
+        ctx.lineWidth = 0.022;
+        ctx.stroke();
+        ctx.restore();
+      };
+      shard(0, 0.02, bw, bh, 0.05);
+      shard(0.06 * S, 0.23 * S, 0.17 * S, 0.28 * S, -0.3);
+      shard(-0.07 * S, 0.24 * S, 0.15 * S, 0.24 * S, 0.34);
+      // sheen streak across the ice
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = '#f2fdff';
+      ctx.lineWidth = 0.028;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(bx - 0.16 * S, by - 0.18 * S);
+      ctx.lineTo(bx - 0.04 * S, by - 0.3 * S);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bx + 0.11 * S, by - 0.05 * S);
+      ctx.lineTo(bx + 0.17 * S, by - 0.14 * S);
+      ctx.stroke();
+      // frozen snowflake hovering above the head
+      const sy = by - (o.boss ? 0.78 : 0.62) * S;
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = '#e6fbff';
+      ctx.lineWidth = 0.026;
+      for (let i = 0; i < 3; i++) {
+        const a = i * Math.PI / 3 + time * 0.6;
+        ctx.beginPath();
+        ctx.moveTo(bx - Math.cos(a) * 0.1 * S, sy - Math.sin(a) * 0.1 * S);
+        ctx.lineTo(bx + Math.cos(a) * 0.1 * S, sy + Math.sin(a) * 0.1 * S);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
