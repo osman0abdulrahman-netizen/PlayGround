@@ -12,7 +12,7 @@
 <body>
   <div id="app">
     <!-- ============ TOP HUD ============ -->
-    <header id="hud" aria-label="Game status">
+    <header id="hud" aria-label="Game status" data-i18n-aria="hud.status">
       <div class="brand">
         <span class="brand-sigil" aria-hidden="true">
           <svg viewBox="0 0 64 64" role="img">
@@ -36,44 +36,44 @@
         </span>
         <div class="brand-text">
           <div class="brand-title-row">
-            <h1>Lair Defense</h1>
-            <span class="level-chip" id="hud-level" title="Current level">
+            <h1 data-i18n="brand.title">Lair Defense</h1>
+            <span class="level-chip" id="hud-level" title="Current level" data-i18n-title="hud.levelTitle">
               <b id="hud-level-code">Lv. 1-1</b>
               <em id="hud-level-name">Ashen Antechamber</em>
             </span>
           </div>
-          <span>Dungeon of Three Eggs</span>
+          <span data-i18n="brand.subtitle">Dungeon of Three Eggs</span>
         </div>
       </div>
 
-      <div class="stats" role="group" aria-label="Resources">
-        <div class="stat stat-gold" id="stat-gold" title="Gold — earned by defeating invaders">
+      <div class="stats" role="group" aria-label="Resources" data-i18n-aria="hud.resources">
+        <div class="stat stat-gold" id="stat-gold" title="Gold — earned by defeating invaders" data-i18n-title="stat.goldTitle">
           <span class="stat-icon" aria-hidden="true">
             <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#7a3d10"/><circle cx="16" cy="16" r="12" fill="#ffc64f"/><circle cx="16" cy="16" r="8.6" fill="#f39a2c"/><path d="M16 9.6l2.1 4.3 4.7.7-3.4 3.3.8 4.7-4.2-2.2-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z" fill="#ffe9a3"/></svg>
           </span>
           <span class="stat-copy">
-            <span class="stat-label">Gold</span>
+            <span class="stat-label" data-i18n="stat.gold">Gold</span>
             <strong class="stat-value" id="gold-value">250</strong>
           </span>
         </div>
 
-        <div class="stat stat-wave" id="stat-wave" title="Wave">
+        <div class="stat stat-wave" id="stat-wave" title="Wave" data-i18n-title="stat.waveTitle">
           <span class="stat-icon" aria-hidden="true">
             <svg viewBox="0 0 32 32"><path d="M6 26 24 8l-3.5-.8L25 4l3 3-3.2 4.5L24 8 8 26z" fill="#d7ddf2"/><path d="M26 26 8 8l3.5-.8L7 4 4 7l3.2 4.5L8 8l18 18z" fill="#a98bff"/><path d="M7 22l3 3M25 22l-3 3" stroke="#ffcf6a" stroke-width="2.4" stroke-linecap="round"/></svg>
           </span>
           <span class="stat-copy">
-            <span class="stat-label">Wave</span>
+            <span class="stat-label" data-i18n="stat.wave">Wave</span>
             <span class="stat-value"><span id="wave-value">1</span><small>/15</small></span>
           </span>
           <span class="wave-dots" id="wave-dots" aria-hidden="true"></span>
         </div>
 
-        <div class="stat stat-eggs" id="stat-eggs" title="Dragon eggs still safe (carried eggs can be recovered!)">
+        <div class="stat stat-eggs" id="stat-eggs" title="Dragon eggs still safe (carried eggs can be recovered!)" data-i18n-title="stat.eggsTitle">
           <span class="stat-icon" aria-hidden="true">
             <svg viewBox="0 0 32 32"><path d="M16 3c6 0 10 7.2 10 14.2C26 24.6 21.5 29 16 29S6 24.6 6 17.2C6 10.2 10 3 16 3z" fill="#ff7598" stroke="#43122e" stroke-width="2"/><path d="M11.5 13.5c.8-3 2.4-5.3 4.2-6.6" fill="none" stroke="#ffe2ec" stroke-width="2" stroke-linecap="round" opacity=".8"/><circle cx="19.5" cy="18.5" r="1.5" fill="#ffd9a8"/><circle cx="13.5" cy="21" r="1.2" fill="#ffd9a8"/></svg>
           </span>
           <span class="stat-copy">
-            <span class="stat-label">Eggs</span>
+            <span class="stat-label" data-i18n="stat.eggs">Eggs</span>
             <span class="egg-line">
               <span class="egg-pips" id="egg-pips" aria-hidden="true">
                 <i class="egg-pip ruby"></i><i class="egg-pip amethyst"></i><i class="egg-pip emerald"></i>
@@ -84,21 +84,24 @@
         </div>
       </div>
 
-      <div class="hud-actions" role="group" aria-label="Game controls">
-        <button id="map-btn" class="icon-btn map-btn" type="button" aria-label="Level Map" title="Level Map (L)">
+      <div class="hud-actions" role="group" aria-label="Game controls" data-i18n-aria="hud.controls">
+        <button id="lang-btn" class="icon-btn lang-btn" type="button" aria-label="Switch language between Kurdish and English" title="Switch language · گۆڕینی زمان" data-i18n-aria="lang.aria" data-i18n-title="lang.title">
+          <span id="lang-label" data-i18n="lang.toggle">کوردی / EN</span>
+        </button>
+        <button id="map-btn" class="icon-btn map-btn" type="button" aria-label="Level Map" title="Level Map (L)" data-i18n-aria="hud.map" data-i18n-title="hud.mapTitle">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.2 8.6 4l6.8 2.2 5.1-2.2v13.6L15.4 20l-6.8-2.2-5.1 2.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 4v13.8M15.4 6.2V20" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="11.2" r="1.7" fill="currentColor"/></svg>
         </button>
-        <button id="skills-btn" class="icon-btn skills-btn" type="button" aria-label="Skills and Upgrades" title="Skills &amp; Upgrades (S)">
+        <button id="skills-btn" class="icon-btn skills-btn" type="button" aria-label="Skills and Upgrades" title="Skills &amp; Upgrades (S)" data-i18n-aria="hud.skillsAria" data-i18n-title="hud.skillsTitle">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11.5A2.5 2.5 0 0 1 19 7v11.5H6.8A1.8 1.8 0 0 1 5 16.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 16.8c0-1.1.9-1.8 2-1.8h12M8 7.2h7M8 10.2h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <span>Skills</span>
+          <span data-i18n="hud.skills">Skills</span>
         </button>
-        <button id="speed-btn" class="icon-btn speed-btn" type="button" aria-label="Toggle game speed" title="Game speed (F)">
+        <button id="speed-btn" class="icon-btn speed-btn" type="button" aria-label="Toggle game speed" title="Game speed (F)" data-i18n-aria="hud.speedAria" data-i18n-title="hud.speedTitle">
           <span id="speed-label">1×</span>
         </button>
-        <button id="pause-btn" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P)">
+        <button id="pause-btn" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P)" data-i18n-aria="hud.pauseAria" data-i18n-title="hud.pauseTitle">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4" fill="currentColor"/></svg>
         </button>
-        <button id="sound-btn" class="icon-btn" type="button" aria-label="Mute music and sound" title="Music &amp; sound (M)">
+        <button id="sound-btn" class="icon-btn" type="button" aria-label="Mute music and sound" title="Music &amp; sound (M)" data-i18n-aria="hud.soundAria" data-i18n-title="hud.soundTitle">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 3.7V5.8L7.5 9.5H4z" fill="currentColor"/><path class="sound-wave" d="M15.2 9a4.2 4.2 0 0 1 0 6M17.8 6.5a7.6 7.6 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-cross" d="M15.5 9.5l5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
       </div>
@@ -115,29 +118,29 @@
       </div>
 
       <!-- Selected tower panel -->
-      <section id="tower-panel" class="tower-panel" aria-label="Selected dragon" hidden>
-        <button id="tp-close" class="tp-close" type="button" aria-label="Close dragon panel">
+      <section id="tower-panel" class="tower-panel" aria-label="Selected dragon" data-i18n-aria="panel.selected" hidden>
+        <button id="tp-close" class="tp-close" type="button" aria-label="Close dragon panel" data-i18n-aria="panel.close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
         </button>
         <div class="tp-head">
           <span class="tp-portrait"><canvas id="tp-portrait" width="144" height="144"></canvas></span>
           <div class="tp-title-wrap">
-            <h2 class="tp-name"><span id="tp-name">Fire Dragon</span><span class="tp-level" id="tp-level">Lv. 1</span></h2>
+            <h2 class="tp-name"><span id="tp-name" data-i18n="tower.fire.name">Fire Dragon</span><span class="tp-level" id="tp-level">Lv. 1</span></h2>
             <p class="tp-desc" id="tp-desc"></p>
           </div>
         </div>
         <div class="tp-stats">
-          <div class="tp-stat"><span id="tp-stat1-label">Damage</span><strong id="tp-stat1-value">30</strong></div>
-          <div class="tp-stat"><span id="tp-stat2-label">Rate</span><strong id="tp-stat2-value">1.1/s</strong></div>
-          <div class="tp-stat"><span id="tp-stat3-label">Range</span><strong id="tp-stat3-value">2.6</strong></div>
+          <div class="tp-stat"><span id="tp-stat1-label" data-i18n="panel.damage">Damage</span><strong id="tp-stat1-value">30</strong></div>
+          <div class="tp-stat"><span id="tp-stat2-label" data-i18n="panel.rate">Rate</span><strong id="tp-stat2-value">1.1/s</strong></div>
+          <div class="tp-stat"><span id="tp-stat3-label" data-i18n="panel.range">Range</span><strong id="tp-stat3-value">2.6</strong></div>
         </div>
         <div class="tp-actions">
           <button id="tp-upgrade" class="btn btn-gold tp-upgrade" type="button">
-            <span class="btn-label" id="tp-upgrade-label">Upgrade</span>
+            <span class="btn-label" id="tp-upgrade-label" data-i18n="panel.upgrade">Upgrade</span>
             <span class="btn-cost" id="tp-upgrade-cost"><svg class="coin-inline" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#ffc64f" stroke="#8b4511" stroke-width="1.4"/><circle cx="10" cy="10" r="5.2" fill="#f39a2c"/></svg>85</span>
           </button>
           <button id="tp-sell" class="btn btn-ghost tp-sell" type="button">
-            <span class="btn-label">Sell</span>
+            <span class="btn-label" data-i18n="panel.sell">Sell</span>
             <span class="btn-cost" id="tp-sell-value">+49</span>
           </button>
         </div>
@@ -159,59 +162,59 @@
         </button>
       </div>
 
-      <div class="tower-cards" role="group" aria-label="Summon a dragon">
-        <button class="tower-card fire" type="button" data-tower="fire" aria-pressed="false" title="Fire Dragon (1) — high single-target damage">
+      <div class="tower-cards" role="group" aria-label="Summon a dragon" data-i18n-aria="dock.summonAria">
+        <button class="tower-card fire" type="button" data-tower="fire" aria-pressed="false" title="Fire Dragon (1) — high single-target damage" data-i18n-title="dock.tower.fire.title">
           <span class="tower-portrait"><canvas class="portrait-canvas" width="144" height="144" aria-hidden="true"></canvas></span>
           <span class="tower-info">
-            <span class="tower-name">Fire Dragon</span>
-            <span class="tower-desc">Single-target burst</span>
+            <span class="tower-name" data-i18n="tower.fire.name">Fire Dragon</span>
+            <span class="tower-desc" data-i18n="tower.fire.role">Single-target burst</span>
             <span class="tower-cost"><svg class="coin-inline" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#ffc64f" stroke="#8b4511" stroke-width="1.4"/><circle cx="10" cy="10" r="5.2" fill="#f39a2c"/><path d="M10 6l1.2 2.5 2.7.4-2 1.9.5 2.7L10 12.2 7.6 13.5l.5-2.7-2-1.9 2.7-.4z" fill="#ffe9a3"/></svg>70</span>
           </span>
           <kbd class="hotkey">1</kbd>
         </button>
 
-        <button class="tower-card ice" type="button" data-tower="ice" aria-pressed="false" title="Ice Dragon (2) — slows invaders">
+        <button class="tower-card ice" type="button" data-tower="ice" aria-pressed="false" title="Ice Dragon (2) — slows invaders" data-i18n-title="dock.tower.ice.title">
           <span class="tower-portrait"><canvas class="portrait-canvas" width="144" height="144" aria-hidden="true"></canvas></span>
           <span class="tower-info">
-            <span class="tower-name">Ice Dragon</span>
-            <span class="tower-desc">Chills &amp; slows</span>
+            <span class="tower-name" data-i18n="tower.ice.name">Ice Dragon</span>
+            <span class="tower-desc" data-i18n="tower.ice.role">Chills &amp; slows</span>
             <span class="tower-cost"><svg class="coin-inline" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#ffc64f" stroke="#8b4511" stroke-width="1.4"/><circle cx="10" cy="10" r="5.2" fill="#f39a2c"/><path d="M10 6l1.2 2.5 2.7.4-2 1.9.5 2.7L10 12.2 7.6 13.5l.5-2.7-2-1.9 2.7-.4z" fill="#ffe9a3"/></svg>80</span>
           </span>
           <kbd class="hotkey">2</kbd>
         </button>
 
-        <button class="tower-card poison" type="button" data-tower="poison" aria-pressed="false" title="Poison Dragon (3) — damage over time">
+        <button class="tower-card poison" type="button" data-tower="poison" aria-pressed="false" title="Poison Dragon (3) — damage over time" data-i18n-title="dock.tower.poison.title">
           <span class="tower-portrait"><canvas class="portrait-canvas" width="144" height="144" aria-hidden="true"></canvas></span>
           <span class="tower-info">
-            <span class="tower-name">Poison Dragon</span>
-            <span class="tower-desc">Venom over time</span>
+            <span class="tower-name" data-i18n="tower.poison.name">Poison Dragon</span>
+            <span class="tower-desc" data-i18n="tower.poison.role">Venom over time</span>
             <span class="tower-cost"><svg class="coin-inline" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#ffc64f" stroke="#8b4511" stroke-width="1.4"/><circle cx="10" cy="10" r="5.2" fill="#f39a2c"/><path d="M10 6l1.2 2.5 2.7.4-2 1.9.5 2.7L10 12.2 7.6 13.5l.5-2.7-2-1.9 2.7-.4z" fill="#ffe9a3"/></svg>90</span>
           </span>
           <kbd class="hotkey">3</kbd>
         </button>
       </div>
 
-      <div class="spell-bar" id="spell-bar" role="group" aria-label="Dragon spells" hidden>
-        <button id="spell-meteor" class="spell-btn meteor" type="button" title="Meteor Storm (Q) — tap the path to rain fireballs" aria-label="Meteor Storm">
+      <div class="spell-bar" id="spell-bar" role="group" aria-label="Dragon spells" data-i18n-aria="dock.spellsAria" hidden>
+        <button id="spell-meteor" class="spell-btn meteor" type="button" title="Meteor Storm (Q) — tap the path to rain fireballs" aria-label="Meteor Storm" data-i18n-title="spell.meteor.title" data-i18n-aria="spell.meteor.name">
           <span class="spell-icon-wrap" aria-hidden="true">
             <span class="spell-icon"><svg viewBox="0 0 40 40"><path d="M31 7c1.5 6-1.2 10.2-5.4 13.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity=".55"/><path d="M27 4c2.4 5.5 1.2 10-2.5 13.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".35"/><path d="M24.5 13.5c5.6 0 9.4 4.6 9.4 10 0 6.2-4.8 10.5-10.8 10.5S12 29.4 12 23.2c0-4.2 2.1-7.6 5.4-10.2.5 2 1.4 3.3 2.7 4.2.6-1.7 2.1-3 4.4-3.7z" fill="#ff8a3c" stroke="#4d1608" stroke-width="2.1" stroke-linejoin="round"/><path d="M23.8 20.5c2.8 1.4 4.5 3.8 4.5 6.7 0 3.2-2.2 5.5-5.2 5.5s-5.2-2.3-5.2-5.5c0-1.8.8-3.4 2.2-4.8.3 1.3.9 2.1 1.8 2.7.2-1.8.8-3.3 1.9-4.6z" fill="#ffd36c"/><circle cx="23.4" cy="26.8" r="1.9" fill="#fff4c4"/></svg></span>
             <span class="spell-cd" id="spell-meteor-cd"></span>
             <span class="spell-timer" id="spell-meteor-timer"></span>
           </span>
           <span class="spell-info">
-            <span class="spell-name">Meteor Storm</span>
-            <span class="spell-status" id="spell-meteor-status">Ready</span>
+            <span class="spell-name" data-i18n="spell.meteor.name">Meteor Storm</span>
+            <span class="spell-status" id="spell-meteor-status" data-i18n="spell.ready">Ready</span>
           </span>
         </button>
-        <button id="spell-frost" class="spell-btn frost" type="button" title="Frost Nova (E) — freeze all invaders for 3 seconds" aria-label="Frost Nova">
+        <button id="spell-frost" class="spell-btn frost" type="button" title="Frost Nova (E) — freeze all invaders for 3 seconds" aria-label="Frost Nova" data-i18n-title="spell.frost.title" data-i18n-aria="spell.frost.name">
           <span class="spell-icon-wrap" aria-hidden="true">
             <span class="spell-icon"><svg viewBox="0 0 40 40"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M20 5v30M7 12.5l26 15M33 12.5l-26 15"/><path d="M20 10l-5-4M20 10l5-4M20 30l-5 4M20 30l5 4M11 17l-6 .7M11 23l-6-.7M29 17l6 .7M29 23l6-.7"/></g><path d="M20 13l7 4v8l-7 4-7-4v-8z" fill="#6fe0ff" stroke="#1b5f85" stroke-width="1.9"/><path d="M20 17l3.4 2v3.6l-3.4 2-3.4-2V19z" fill="#e8fcff" opacity=".85"/></svg></span>
             <span class="spell-cd" id="spell-frost-cd"></span>
             <span class="spell-timer" id="spell-frost-timer"></span>
           </span>
           <span class="spell-info">
-            <span class="spell-name">Frost Nova</span>
-            <span class="spell-status" id="spell-frost-status">Ready</span>
+            <span class="spell-name" data-i18n="spell.frost.name">Frost Nova</span>
+            <span class="spell-status" id="spell-frost-status" data-i18n="spell.ready">Ready</span>
           </span>
         </button>
       </div>
@@ -220,7 +223,7 @@
         <span class="dock-note-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.4L21 9l-5 4.3L17.5 20 12 16.4 6.5 20 8 13.3 3 9l6.6-.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
         </span>
-        <p id="dock-note-text">Pick a dragon, then tap a <b>rune tile</b> beside the path to summon it.</p>
+        <p id="dock-note-text" data-i18n-html="dock.note.default">Pick a dragon, then tap a <b>rune tile</b> beside the path to summon it.</p>
       </div>
     </footer>
 
@@ -242,20 +245,20 @@
             <circle cx="45" cy="24" r="3" fill="#fff2c9" opacity=".65"/>
           </svg>
         </div>
-        <p class="intro-eyebrow">A dark fantasy tower defense</p>
-        <h1 class="intro-title" id="intro-title"><span>Lair</span> <span>Defense</span></h1>
-        <p class="intro-tagline">Dungeon of the Three Eggs</p>
-        <p class="intro-lede">Human invaders are marching on your nest. Summon dragon guardians, breathe fire, frost and venom, and keep all three eggs out of their hands for fifteen waves.</p>
-        <div class="intro-roles" aria-label="Dragon roles">
-          <div class="role-chip fire"><i></i><b>Fire</b><span>Burst damage</span></div>
-          <div class="role-chip ice"><i></i><b>Ice</b><span>Slows invaders</span></div>
-          <div class="role-chip poison"><i></i><b>Poison</b><span>Venom over time</span></div>
+        <p class="intro-eyebrow" data-i18n="intro.eyebrow">A dark fantasy tower defense</p>
+        <h1 class="intro-title" id="intro-title" data-i18n="intro.title">Lair Defense</h1>
+        <p class="intro-tagline" data-i18n="intro.tagline">Dungeon of the Three Eggs</p>
+        <p class="intro-lede" data-i18n="intro.lede">Human invaders are marching on your nest. Summon dragon guardians, breathe fire, frost and venom, and keep all three eggs out of their hands for fifteen waves.</p>
+        <div class="intro-roles" aria-label="Dragon roles" data-i18n-aria="intro.rolesAria">
+          <div class="role-chip fire"><i></i><b data-i18n="intro.role.fire">Fire</b><span data-i18n="intro.role.fireDesc">Burst damage</span></div>
+          <div class="role-chip ice"><i></i><b data-i18n="intro.role.ice">Ice</b><span data-i18n="intro.role.iceDesc">Slows invaders</span></div>
+          <div class="role-chip poison"><i></i><b data-i18n="intro.role.poison">Poison</b><span data-i18n="intro.role.poisonDesc">Venom over time</span></div>
         </div>
         <div class="intro-actions">
-          <button id="start-btn" class="btn-primary intro-start" type="button">Start Game</button>
-          <button id="intro-skills-btn" class="btn btn-ghost intro-skills-btn" type="button">Skills &amp; Upgrades</button>
+          <button id="start-btn" class="btn-primary intro-start" type="button" data-i18n="intro.start">Start Game</button>
+          <button id="intro-skills-btn" class="btn btn-ghost intro-skills-btn" type="button" data-i18n="intro.skills">Skills &amp; Upgrades</button>
         </div>
-        <p class="intro-foot"><span>15 waves</span><i></i><span>3 dragon breeds</span><i></i><span>3 eggs to protect</span></p>
+        <p class="intro-foot"><span data-i18n="intro.foot.waves">15 waves</span><i></i><span data-i18n="intro.foot.breeds">3 dragon breeds</span><i></i><span data-i18n="intro.foot.eggs">3 eggs to protect</span></p>
       </div>
     </div>
 
@@ -263,13 +266,13 @@
     <div id="pause-overlay" class="overlay pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
       <div class="pause-card">
         <div class="pause-ornament" aria-hidden="true">❖</div>
-        <h2 id="pause-title">Paused</h2>
-        <p>The invaders will wait. Your dragons will not.</p>
+        <h2 id="pause-title" data-i18n="pause.title">Paused</h2>
+        <p data-i18n="pause.sub">The invaders will wait. Your dragons will not.</p>
         <div class="pause-actions">
-          <button id="resume-btn" class="btn-primary" type="button">Resume</button>
-          <button id="pause-skills-btn" class="btn btn-ghost" type="button">Skills &amp; Upgrades</button>
-          <button id="pause-map-btn" class="btn btn-ghost" type="button">Level Map</button>
-          <button id="restart-btn" class="btn btn-ghost" type="button">Restart Run</button>
+          <button id="resume-btn" class="btn-primary" type="button" data-i18n="pause.resume">Resume</button>
+          <button id="pause-skills-btn" class="btn btn-ghost" type="button" data-i18n="pause.skills">Skills &amp; Upgrades</button>
+          <button id="pause-map-btn" class="btn btn-ghost" type="button" data-i18n="pause.map">Level Map</button>
+          <button id="restart-btn" class="btn btn-ghost" type="button" data-i18n="pause.restart">Restart Run</button>
         </div>
       </div>
     </div>
@@ -282,18 +285,18 @@
         <h2 id="result-title">The Lair Holds!</h2>
         <p class="result-sub" id="result-sub"></p>
         <div class="result-stats">
-          <div><span>Waves survived</span><strong id="result-waves">15 / 15</strong></div>
-          <div><span>Invaders slain</span><strong id="result-kills">0</strong></div>
-          <div><span>Gold earned</span><strong id="result-gold">0</strong></div>
-          <div><span>Eggs saved</span><strong id="result-eggs">3 / 3</strong></div>
+          <div><span data-i18n="result.wavesSurvived">Waves survived</span><strong id="result-waves">15 / 15</strong></div>
+          <div><span data-i18n="result.invadersSlain">Invaders slain</span><strong id="result-kills">0</strong></div>
+          <div><span data-i18n="result.goldEarned">Gold earned</span><strong id="result-gold">0</strong></div>
+          <div><span data-i18n="result.eggsSaved">Eggs saved</span><strong id="result-eggs">3 / 3</strong></div>
         </div>
-        <div class="result-legacy"><span>Legacy Gold earned</span><strong id="result-legacy">+0</strong></div>
+        <div class="result-legacy"><span data-i18n="result.legacyEarned">Legacy Gold earned</span><strong id="result-legacy">+0</strong></div>
         <p class="result-unlock" id="result-unlock" hidden></p>
         <div class="result-actions">
-          <button id="result-btn" class="btn-primary" type="button">Play Again</button>
+          <button id="result-btn" class="btn-primary" type="button" data-i18n="result.playAgain">Play Again</button>
           <div class="result-secondary">
-            <button id="result-map-btn" class="btn btn-ghost result-map-btn" type="button">Level Map</button>
-            <button id="result-skills-btn" class="btn btn-ghost result-skills-btn" type="button">Skills &amp; Upgrades</button>
+            <button id="result-map-btn" class="btn btn-ghost result-map-btn" type="button" data-i18n="result.map">Level Map</button>
+            <button id="result-skills-btn" class="btn btn-ghost result-skills-btn" type="button" data-i18n="result.skills">Skills &amp; Upgrades</button>
           </div>
         </div>
       </div>
@@ -307,15 +310,15 @@
             <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="2.2" opacity=".55"/><circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".35" stroke-dasharray="3 4"/><path d="M32 8 38 28 32 24 26 28z" fill="#ffd36c"/><path d="M32 56 26 36 32 40 38 36z" fill="currentColor" opacity=".5"/><path d="M8 32 28 26 24 32 28 38zM56 32 36 26 40 32 36 38z" fill="currentColor" opacity=".32"/><circle cx="32" cy="32" r="3" fill="#fff1c4"/></svg>
           </span>
           <div class="map-title-wrap">
-            <p class="map-kicker">Campaign Map</p>
-            <h2 id="map-title">The Three Worlds</h2>
-            <p class="map-sub">Choose a dungeon to defend. Every victory unlocks the next level.</p>
+            <p class="map-kicker" data-i18n="map.kicker">Campaign Map</p>
+            <h2 id="map-title" data-i18n="map.title">The Three Worlds</h2>
+            <p class="map-sub" data-i18n="map.sub">Choose a dungeon to defend. Every victory unlocks the next level.</p>
           </div>
-          <div class="map-progress" aria-label="Campaign progress">
-            <span>Levels cleared</span>
+          <div class="map-progress" aria-label="Campaign progress" data-i18n-aria="map.progressAria">
+            <span data-i18n="map.levelsCleared">Levels cleared</span>
             <strong id="map-progress-count">0 / 6</strong>
           </div>
-          <button id="map-close" class="skills-close map-close" type="button" aria-label="Close Level Map">
+          <button id="map-close" class="skills-close map-close" type="button" aria-label="Close Level Map" data-i18n-aria="map.closeAria">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
           </button>
         </header>
@@ -339,27 +342,27 @@
             </svg>
           </span>
           <div class="skills-title-wrap">
-            <p class="skills-kicker">Ancient Dragon Lore</p>
-            <h2 id="skills-title">Skills &amp; Upgrades</h2>
-            <p class="skills-sub">Legacy earned in battle is kept between runs.</p>
+            <p class="skills-kicker" data-i18n="skills.kicker">Ancient Dragon Lore</p>
+            <h2 id="skills-title" data-i18n="skills.title">Skills &amp; Upgrades</h2>
+            <p class="skills-sub" data-i18n="skills.sub">Legacy earned in battle is kept between runs.</p>
           </div>
-          <div class="skills-wallet" aria-label="Persistent gold">
+          <div class="skills-wallet" aria-label="Persistent gold" data-i18n-aria="skills.walletAria">
             <svg class="coin-inline" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="#ffc64f" stroke="#8b4511" stroke-width="1.4"/><circle cx="10" cy="10" r="5.2" fill="#f39a2c"/><path d="M10 6l1.2 2.5 2.7.4-2 1.9.5 2.7L10 12.2 7.6 13.5l.5-2.7-2-1.9 2.7-.4z" fill="#ffe9a3"/></svg>
-            <span><small>Legacy Gold</small><strong id="skills-legacy-gold">0</strong></span>
+            <span><small data-i18n="skills.legacyGold">Legacy Gold</small><strong id="skills-legacy-gold">0</strong></span>
           </div>
-          <button id="skills-close" class="skills-close" type="button" aria-label="Close Skills and Upgrades">
+          <button id="skills-close" class="skills-close" type="button" aria-label="Close Skills and Upgrades" data-i18n-aria="skills.closeAria">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
           </button>
         </header>
 
         <div class="skills-body">
-          <div class="skill-grid" id="skill-grid" role="tablist" aria-label="Upgradeable skills">
+          <div class="skill-grid" id="skill-grid" role="tablist" aria-label="Upgradeable skills" data-i18n-aria="skills.gridAria">
             <button class="skill-tile selected" data-skill="startingGold" type="button" role="tab" aria-selected="true">
               <span class="skill-tile-icon" aria-hidden="true">
                 <svg viewBox="0 0 64 64"><path d="M21 22c4-5 18-5 22 0l4 8H17z" fill="#9a642d" stroke="#3d220a" stroke-width="2.4"/><path d="M15 31h34c3 11 0 22-17 25C15 53 12 42 15 31z" fill="#c88635" stroke="#3d220a" stroke-width="2.4"/><path d="M18 30c8 4 20 4 28 0" fill="none" stroke="#ffe09a" stroke-width="2.2"/><circle cx="32" cy="42" r="7.5" fill="#ffd46a" stroke="#6d3d10" stroke-width="2"/><path d="M32 37.8l1.4 2.9 3.2.5-2.3 2.2.5 3.2-2.8-1.5-2.8 1.5.5-3.2-2.3-2.2 3.2-.5z" fill="#fff0b2"/></svg>
               </span>
               <span class="skill-tile-body">
-                <strong class="skill-tile-name">Starting Gold</strong>
+                <strong class="skill-tile-name" data-i18n="skill.startingGold.name">Starting Gold</strong>
                 <span class="skill-tile-level">1 / 15</span>
                 <span class="skill-progress"><i></i></span>
               </span>
@@ -370,7 +373,7 @@
                 <svg viewBox="0 0 64 64"><path d="M35 6c2 10 15 15 15 29 0 11-8 20-18 20s-18-9-18-21c0-7 4-12 8-18 1 6 3 9 6 11 0-9 2-16 7-21z" fill="#ff7a3c" stroke="#4d1608" stroke-width="2.5" stroke-linejoin="round"/><path d="M33 26c2 6 8 9 8 17 0 6-4 11-9 11s-9-5-9-11c0-4 2-6 4-10 1 3 2 4 3 5 0-5 1-8 3-12z" fill="#ffd76b"/><path d="M31 40c2 2 3 4 3 7 0 2-1 4-3 4s-3-2-3-4 1-5 3-7z" fill="#fff4c4"/></svg>
               </span>
               <span class="skill-tile-body">
-                <strong class="skill-tile-name">Fire Dragon Mastery</strong>
+                <strong class="skill-tile-name" data-i18n="skill.fireMastery.name">Fire Dragon Mastery</strong>
                 <span class="skill-tile-level">1 / 15</span>
                 <span class="skill-progress"><i></i></span>
               </span>
@@ -381,7 +384,7 @@
                 <svg viewBox="0 0 64 64"><g fill="none" stroke="#bff2ff" stroke-width="2.6" stroke-linecap="round"><path d="M32 6v52M9.5 19l45 26M54.5 19l-45 26"/><path d="M32 13l-6-5M32 13l6-5M32 51l-6 5M32 51l6 5M15 24l-1-8 7 2M49 24l1-8-7 2M15 40l-1 8 7-2M49 40l1 8-7-2"/></g><path d="M32 21l9.5 5.5v11L32 43l-9.5-5.5v-11z" fill="#5fd6ff" stroke="#196080" stroke-width="2.2"/><path d="M32 26l5 3v6l-5 3-5-3v-6z" fill="#e5fbff" opacity=".8"/></svg>
               </span>
               <span class="skill-tile-body">
-                <strong class="skill-tile-name">Ice Dragon Mastery</strong>
+                <strong class="skill-tile-name" data-i18n="skill.iceMastery.name">Ice Dragon Mastery</strong>
                 <span class="skill-tile-level">1 / 15</span>
                 <span class="skill-progress"><i></i></span>
               </span>
@@ -392,7 +395,7 @@
                 <svg viewBox="0 0 64 64"><path d="M32 6c10 12 18 21 18 32 0 11-8 19-18 19s-18-8-18-19C14 27 22 18 32 6z" fill="#8ee45a" stroke="#1e4713" stroke-width="2.6"/><path d="M23 38c2-5 6-9 10-12" fill="none" stroke="#e7ffc4" stroke-width="3" stroke-linecap="round" opacity=".7"/><circle cx="28" cy="43" r="4" fill="#d9ff9b" opacity=".8"/><circle cx="38" cy="36" r="3" fill="#d9ff9b" opacity=".75"/><circle cx="39" cy="47" r="2.3" fill="#eaffc7" opacity=".8"/></svg>
               </span>
               <span class="skill-tile-body">
-                <strong class="skill-tile-name">Poison Dragon Mastery</strong>
+                <strong class="skill-tile-name" data-i18n="skill.poisonMastery.name">Poison Dragon Mastery</strong>
                 <span class="skill-tile-level">1 / 15</span>
                 <span class="skill-progress"><i></i></span>
               </span>
@@ -404,22 +407,22 @@
               <span class="skill-detail-icon" id="skill-detail-icon" aria-hidden="true"></span>
               <div class="skill-detail-title">
                 <p class="skill-detail-kicker" id="skill-detail-kicker">Level 1 of 15</p>
-                <h3 class="skill-detail-name" id="skill-detail-name">Starting Gold</h3>
+                <h3 class="skill-detail-name" id="skill-detail-name" data-i18n="skill.startingGold.name">Starting Gold</h3>
               </div>
             </div>
             <p class="skill-detail-desc" id="skill-detail-desc"></p>
             <div class="skill-compare">
               <div class="skill-stat-card">
-                <h4>Current</h4>
+                <h4 data-i18n="skills.current">Current</h4>
                 <div id="skill-current-stats"></div>
               </div>
               <div class="skill-stat-card next" id="skill-next-card">
-                <h4>Next Level</h4>
+                <h4 data-i18n="skills.next">Next Level</h4>
                 <div id="skill-next-stats"></div>
               </div>
             </div>
             <button id="skill-upgrade-btn" class="btn btn-gold skill-upgrade-btn" type="button">
-              <span id="skill-upgrade-label">Upgrade</span>
+              <span id="skill-upgrade-label" data-i18n="skills.upgrade">Upgrade</span>
               <span class="btn-cost" id="skill-upgrade-cost"></span>
             </button>
             <p class="skill-upgrade-note" id="skill-upgrade-note"></p>
@@ -430,6 +433,7 @@
   </div>
 
   <script src="js/config.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/progress.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/skills.js"></script>

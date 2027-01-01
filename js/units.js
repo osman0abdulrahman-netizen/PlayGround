@@ -3388,15 +3388,20 @@
     ctx.save();
     if (boss) {
       // boss nameplate
-      ctx.font = '700 0.17px "Trebuchet MS", "Segoe UI", sans-serif';
+      const isKu = !!(global.I18n && global.I18n.isRTL());
+      const bossLabel = (global.I18n && global.I18n.t('canvas.boss')) || 'THE GIANT KING';
+      ctx.font = isKu
+        ? '700 0.15px "Noto Sans Arabic", Tahoma, sans-serif'
+        : '700 0.17px "Trebuchet MS", "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       ctx.lineWidth = 0.045;
       ctx.strokeStyle = 'rgba(10,5,14,0.92)';
-      ctx.strokeText('THE GIANT KING', x, y0 - 0.165);
+      if ('direction' in ctx) ctx.direction = isKu ? 'rtl' : 'ltr';
+      ctx.strokeText(bossLabel, x, y0 - 0.165);
       ctx.fillStyle = '#ffe0a0';
-      ctx.fillText('THE GIANT KING', x, y0 - 0.165);
+      ctx.fillText(bossLabel, x, y0 - 0.165);
     }
     rr(ctx, x0 - (boss ? 0.032 : 0.022), y0 - (boss ? 0.032 : 0.022), w + (boss ? 0.064 : 0.044), h + (boss ? 0.064 : 0.044), h / 2 + (boss ? 0.032 : 0.022));
     ctx.fillStyle = boss ? 'rgba(14,6,12,0.94)' : 'rgba(8,5,14,0.86)';
