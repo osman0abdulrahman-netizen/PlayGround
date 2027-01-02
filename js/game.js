@@ -9,7 +9,41 @@
   const Art = global.Art;
   const Skills = global.Skills;
   const Progress = global.LairProgress;
+  const I18n = global.I18n;
   const $ = (id) => document.getElementById(id);
+
+  /* Localization helpers: game data stays English; display labels go through I18n. */
+  function tr(key, vars) {
+    if (I18n) return I18n.t(key, vars);
+    let value = key;
+    if (vars) value = value.replace(/\{(\w+)\}/g, function (m, name) { return vars[name] != null ? String(vars[name]) : m; });
+    return value;
+  }
+  function esc(text) {
+    return String(text == null ? '' : text).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+  function towerLabel(type) { return I18n ? I18n.towerName(type) : TT[type].name; }
+  function towerShortLabel(type) { return I18n ? I18n.towerShort(type) : TT[type].short.toLowerCase(); }
+  function towerTraitLabel(type, level) { return I18n ? I18n.towerTrait(type, level) : TT[type].levels[level - 1].trait; }
+  function towerBlurbLabel(type) { return I18n ? I18n.towerBlurb(type) : TT[type].blurb; }
+  function eggLabel(name) { return I18n ? I18n.eggName(name) : name; }
+  function waveLabel(number) { return I18n ? I18n.waveName(number) : (L.WAVES[number - 1] ? L.WAVES[number - 1].name : ''); }
+  function worldName(world) { return I18n ? I18n.worldName(world) : world.name; }
+  function worldTagline(world) { return I18n ? I18n.worldTagline(world) : world.tagline; }
+  function worldBlurb(world) { return I18n ? I18n.worldBlurb(world) : world.blurb; }
+  function levelName(level) { return I18n ? I18n.levelName(level) : level.name; }
+  function levelRoute(level) { return I18n ? I18n.levelRoute(level) : level.route; }
+  function skillName(key) { return I18n ? I18n.skillName(key) : Skills.DEFS[key].name; }
+  function skillDesc(key) { return I18n ? I18n.skillDesc(key) : Skills.DEFS[key].desc; }
+  function isKu() { return !!(I18n && I18n.lang === 'ku'); }
+  function enemyWho(e) {
+    const raw = I18n ? I18n.enemyName(e.type) : L.ENEMY_TYPES[e.type].name;
+    if (e.elite) return tr('enemy.elite', { name: isKu() ? raw : raw.toLowerCase() });
+    if (!isKu()) return (/^[aeiou]/i.test(raw) ? 'An ' : 'A ') + raw.toLowerCase();
+    return raw;
+  }
 
   const TAU = Math.PI * 2;
   const SPEEDS = [1, 2, 3];
@@ -125,6 +159,8 @@
     el.speedLabel = $('speed-label');
     el.pauseBtn = $('pause-btn');
     el.soundBtn = $('sound-btn');
+    el.langBtn = $('lang-btn');
+    el.langBtns = Array.from(document.querySelectorAll('.lang-toggle'));
     el.skillsBtn = $('skills-btn');
     el.introSkillsBtn = $('intro-skills-btn');
     el.pauseSkillsBtn = $('pause-skills-btn');
@@ -222,7 +258,7 @@
       if (state.phase === 'playing') {
         const active = state.towers.length > 0 || state.waveActive || state.wavesCleared > 0;
         resetRun('playing');
-        if (active) showToast('The dungeon reshaped — your defense begins anew.', 'info', 2600);
+        if (active) showToast(tr('toast.reshaped'), 'info', 2600);
       } else if (state.phase === 'menu') {
         resetRun('menu');
       } else {
@@ -276,7 +312,7 @@
     el.toast.classList.remove('show');
     el.pauseBtn.classList.remove('active');
     el.pauseBtn.setAttribute('aria-pressed', 'false');
-    el.pauseBtn.setAttribute('aria-label', 'Pause game');
+    el.pauseBtn.setAttribute('aria-label', tr('hud.pauseAria'));
     ui.gold = null; ui.wave = null; ui.dotsKey = null; ui.pipsKey = null; ui.waveBtnKey = null;
     ui.progress = null; ui.panelKey = null; ui.panelAfford = null; ui.noteKey = null; ui.cardsKey = null;
     ui.levelKey = null; ui.themeKey = null;
@@ -290,7 +326,7 @@
     resetRun('playing');
     if (!silent) {
       const level = L.getLevel(state.levelId);
-      showToast('Lv. ' + level.id + ' · ' + level.name + ' — place your dragons, then start the first wave.', 'info', 4200);
+      showToast(tr('toast.levelStart', { id: level.id, name: levelName(level) }), 'info', 4200);
     }
     if (canvas && canvas.focus) canvas.focus({ preventScroll: true });
   }
@@ -299,7 +335,7 @@
     const level = L.getLevel(id);
     if (!level) return false;
     if (Progress && !Progress.isUnlocked(level.id)) {
-      deny('Clear the previous level to unlock Lv. ' + level.id + '.');
+      deny(tr('deny.locked', { id: level.id }));
       return false;
     }
     const changed = state.levelId !== level.id;
@@ -329,8 +365,7 @@
     state.waveActive = true;
     state.buildType = null;
     state.spawnRoute = 0;
-    const def = L.WAVES[state.wave - 1];
-    showBanner('Wave ' + state.wave + ' of ' + L.TOTAL_WAVES, def.name, '', 2100);
+    showBanner(tr('banner.waveOf', { wave: state.wave, total: L.TOTAL_WAVES }), waveLabel(state.wave), '', 2100);
     Sfx.waveStart();
     syncHud(true);
   }
@@ -377,7 +412,7 @@
       fxRing(e.x, e.y, '#ffd36c', 0.38, 0.75, 0.075);
       fxRing(e.x, e.y, '#ff6a4a', 0.24, 0.55, 0.06);
       fxEmbers(e.x, e.y, '#ffb35c', 14, 2.4, 0.65);
-      showBanner('The Giant King', 'Champion of the Iron Legion', 'danger', 2600);
+      showBanner(tr('banner.giantKing'), tr('banner.giantKingSub'), 'danger', 2600);
       if (Sfx.bossRoar) Sfx.bossRoar();
     } else {
       fxSmoke(e.x, e.y, '#7f5ad6', e.elite ? 0.3 : 0.2, elite ? 5 : 3, 0.6, 0.45);
@@ -479,9 +514,7 @@
     Sfx.eggAlarm ? Sfx.eggAlarm() : Sfx.eggStolen();
     state.dangerFlash = Math.min(1, state.dangerFlash + 0.6);
     state.shake = Math.min(0.6, state.shake + 0.22);
-    const ename = L.ENEMY_TYPES[e.type].name;
-    const who = e.boss ? ename : e.elite ? 'An elite ' + ename.toLowerCase() : (e.type === 'archer' ? 'An ' : 'A ') + ename.toLowerCase();
-    showToast(who + ' seized the ' + best.pal.name + ' Egg! Slay the carrier to recover it.', 'danger', 2900);
+    showToast(tr('egg.seized', { who: enemyWho(e), egg: eggLabel(best.pal.name) }), 'danger', 2900);
     fxRing(e.x, e.y - 0.2, '#ffd36c', 0.26, 0.5, 0.055);
     fxStars(e.x, e.y - 0.3, best.pal.glow, 5, 1.1, 0.5);
   }
@@ -498,7 +531,7 @@
     egg.rt = 0;
     egg.rdur = 0.95 + Math.min(0.55, Math.hypot(egg.homeX - egg.fromX, egg.homeY - egg.fromY) * 0.055);
     Sfx.eggReturn();
-    showToast('The ' + egg.pal.name + ' Egg is flying home — hold the line!', 'gold', 1800);
+    showToast(tr('egg.flyingHome', { egg: eggLabel(egg.pal.name) }), 'gold', 1800);
     fxRing(e.x, e.y - 0.2, egg.pal.glow, 0.28, 0.42, 0.055);
   }
 
@@ -513,9 +546,9 @@
     state.dangerFlash = 1;
     state.shake = Math.min(0.75, state.shake + 0.55);
     Sfx.eggLost();
-    addFloat(egg.homeX, egg.homeY - 0.5, egg.pal.name + ' Egg lost!', '#ff8b97', 0.42, 1.6);
+    addFloat(egg.homeX, egg.homeY - 0.5, tr('egg.lost', { egg: eggLabel(egg.pal.name) }), '#ff8b97', 0.42, 1.6);
     fxStars(egg.homeX, egg.homeY, egg.pal.mid, 10, 1.9, 0.85);
-    showToast(egg.pal.name + ' Egg was carried through the gate! ' + (state.eggs.length - state.eggsLost) + ' remaining.', 'danger', 3000);
+    showToast(tr('egg.throughGate', { egg: eggLabel(egg.pal.name), remaining: state.eggs.length - state.eggsLost }), 'danger', 3000);
     if (state.eggsLost >= state.eggs.length) endRun(false);
   }
 
@@ -535,7 +568,7 @@
         egg.state = 'nest';
         egg.x = egg.homeX; egg.y = egg.homeY;
         Sfx.eggHome();
-        addFloat(egg.homeX, egg.homeY - 0.45, egg.pal.name + ' Egg recovered', '#ffe08a', 0.32, 1.15);
+        addFloat(egg.homeX, egg.homeY - 0.45, tr('egg.recovered', { egg: eggLabel(egg.pal.name) }), '#ffe08a', 0.32, 1.15);
         fxRing(egg.homeX, egg.homeY, egg.pal.glow, 0.2, 0.5, 0.05);
         fxStars(egg.homeX, egg.homeY - 0.1, egg.pal.glow, 6, 1.2, 0.6);
       }
@@ -572,8 +605,8 @@
       fxRing(e.x, e.y - 0.05, '#ffd36c', 0.3, 0.65, 0.085);
       fxRing(e.x, e.y - 0.05, '#ff6a4a', 0.2, 0.45, 0.06);
       fxEmbers(e.x, e.y - 0.05, '#ffb35c', 20, 2.8, 0.75);
-      showToast('The Giant King has fallen!', 'gold', 2400);
-      addFloat(e.x, e.y - 1.25, 'GIANT SLAIN', '#ffe9a3', 0.46, 1.4);
+      showToast(tr('toast.giantFallen'), 'gold', 2400);
+      addFloat(e.x, e.y - 1.25, tr('float.giantSlain'), '#ffe9a3', 0.46, 1.4);
     } else if (e.elite) {
       fxRing(e.x, e.y - 0.05, '#ffd36c', 0.2, 0.36, 0.06);
       fxEmbers(e.x, e.y - 0.05, '#ffb35c', 7, 2.0, 0.45);
@@ -636,8 +669,8 @@
     const def = TT[type];
     if (!def) return false;
     if (towerAt(cell.c, cell.r)) return false;
-    if (!state.layout.buildable.has(cellKey(cell.c, cell.r))) { deny('Dragons can only be summoned on glowing rune tiles beside the path.'); return false; }
-    if (state.gold < def.cost) { deny('Not enough gold for a ' + def.name + ' (' + def.cost + ').'); return false; }
+    if (!state.layout.buildable.has(cellKey(cell.c, cell.r))) { deny(tr('deny.runeOnly')); return false; }
+    if (state.gold < def.cost) { deny(tr('deny.notEnoughTower', { dragon: towerLabel(type), cost: def.cost })); return false; }
     state.gold -= def.cost;
     const t = {
       id: uid++, type, c: cell.c, r: cell.r, x: cell.c + 0.5, y: cell.r + 0.5,
@@ -667,14 +700,14 @@
     if (!t || state.phase !== 'playing') return;
     const def = TT[t.type];
     const lvl = def.levels[t.level - 1];
-    if (!lvl || t.level >= def.levels.length) { deny('This dragon is already at maximum level.'); return; }
+    if (!lvl || t.level >= def.levels.length) { deny(tr('deny.maxLevel')); return; }
     const cost = lvl.upgradeCost;
-    if (state.gold < cost) { deny('Not enough gold to upgrade (' + cost + ' needed).'); return; }
+    if (state.gold < cost) { deny(tr('deny.upgradeGold', { cost: cost })); return; }
     state.gold -= cost;
     t.invested += cost;
     t.level += 1;
     Sfx.upgrade();
-    addFloat(t.x, t.y - 0.62, 'Level ' + t.level, def.glow, 0.38, 1.05);
+    addFloat(t.x, t.y - 0.62, tr('float.level', { level: t.level }), def.glow, 0.38, 1.05);
     fxRing(t.x, t.y, def.color, 0.34, 0.5, 0.065);
     fxRing(t.x, t.y, '#ffe08a', 0.2, 0.6, 0.045);
     fxStars(t.x, t.y - 0.2, def.glow, 10, 1.7, 0.65);
@@ -688,7 +721,7 @@
     const refund = Math.floor(t.invested * L.SELL_REFUND);
     const def = TT[t.type];
     state.gold += refund;
-    addFloat(t.x, t.y - 0.45, '+' + refund + ' gold', '#ffd36c', 0.34, 0.95);
+    addFloat(t.x, t.y - 0.45, tr('float.goldGain', { amount: refund }), '#ffd36c', 0.34, 0.95);
     fxSmoke(t.x, t.y, def.color, 0.26, 7, 0.9, 0.5);
     fxStars(t.x, t.y - 0.1, '#ffd36c', 5, 1.0, 0.5);
     removeTower(t);
@@ -958,8 +991,8 @@
     state.goldEarned += bonus;
     bumpGold();
     if (Sfx.coin) Sfx.coin(bonus, true);
-    addFloat(state.layout.nest.x - 0.1, state.layout.nest.y - 1.35, 'Wave clear +' + bonus, '#ffe08a', 0.36, 1.35);
-    showBanner('Wave ' + cleared + ' survived', 'The lair holds', 'victory', 1800);
+    addFloat(state.layout.nest.x - 0.1, state.layout.nest.y - 1.35, tr('float.waveClear', { bonus: bonus }), '#ffe08a', 0.36, 1.35);
+    showBanner(tr('banner.waveSurvived', { wave: cleared }), tr('banner.lairHolds'), 'victory', 1800);
     Sfx.waveClear();
     state.wave = cleared + 1;
     syncHud(true);
@@ -982,7 +1015,7 @@
     Sfx.unlock();
     if ((state.spellCooldowns.meteor || 0) > 0) {
       Sfx.error();
-      showToast('Meteor Storm is recharging — ' + Math.ceil(state.spellCooldowns.meteor) + 's remaining.', 'danger', 1500);
+      showToast(tr('toast.meteorCooling', { secs: Math.ceil(state.spellCooldowns.meteor) }), 'danger', 1500);
       return false;
     }
     if (state.spellTargeting === 'meteor') {
@@ -995,7 +1028,7 @@
     state.buildType = null;
     deselectTower();
     Sfx.select();
-    showToast('Tap the path to call down the Meteor Storm.', 'info', 1800);
+    showToast(tr('toast.meteorTap'), 'info', 1800);
     syncHud(true);
     return true;
   }
@@ -1022,10 +1055,10 @@
         radius: def.strikeRadius, dmg, seed: rand(0, 10)
       });
     }
-    addFloat(x, Math.max(0.45, y - 0.55), 'Meteor Storm', '#ffb347', 0.36, 1.15);
+    addFloat(x, Math.max(0.45, y - 0.55), tr('float.meteor'), '#ffb347', 0.36, 1.15);
     state.shake = Math.min(0.6, state.shake + 0.08);
     Sfx.meteorCast();
-    showToast('Meteor Storm rains down!', 'info', 1400);
+    showToast(tr('toast.meteorCast'), 'info', 1400);
     syncHud(true);
     return true;
   }
@@ -1034,7 +1067,7 @@
     if (state.phase !== 'playing' || state.paused) return false;
     if ((state.spellCooldowns.frost || 0) > 0) {
       Sfx.error();
-      showToast('Frost Nova is recharging — ' + Math.ceil(state.spellCooldowns.frost) + 's remaining.', 'danger', 1500);
+      showToast(tr('toast.frostCooling', { secs: Math.ceil(state.spellCooldowns.frost) }), 'danger', 1500);
       return false;
     }
     const def = SPELL_DEFS.frost;
@@ -1048,7 +1081,7 @@
     }
     if (count === 0) {
       Sfx.error();
-      showToast('No invaders on the path to freeze.', 'danger', 1500);
+      showToast(tr('toast.frostNoTargets'), 'danger', 1500);
       return false;
     }
     state.spellCooldowns.frost = def.cooldown;
@@ -1056,7 +1089,7 @@
     state.frostFlash = 1;
     state.shake = Math.min(0.55, state.shake + 0.16);
     Sfx.frostNova();
-    showToast('Frost Nova froze ' + count + (count === 1 ? ' invader' : ' invaders') + ' for ' + def.freeze + ' seconds!', 'ice', 1900);
+    showToast(tr(count === 1 ? 'toast.frostCast.one' : 'toast.frostCast.other', { count: count, secs: def.freeze }), 'ice', 1900);
     syncHud(true);
     return true;
   }
@@ -1182,19 +1215,22 @@
       }
     }
     const secs = cooling ? Math.ceil(cd) : 0;
-    const timerText = cooling ? secs + 's' : '';
+    const timerText = cooling ? tr('timer.secs', { n: secs }) : '';
     if (timerEl && timerEl.textContent !== timerText) timerEl.textContent = timerText;
     let status;
-    if (cooling) status = 'Recharging';
-    else if (targeting) status = 'Tap the path';
-    else status = 'Ready';
+    if (cooling) status = tr('spell.recharging');
+    else if (targeting) status = tr('spell.targeting');
+    else status = tr('spell.ready');
     if (statusEl && statusEl.textContent !== status) statusEl.textContent = status;
-    const label = def.name + ' — ' + (cooling ? secs + ' second cooldown' : targeting ? 'select a target on the path' : 'ready');
+    const name = tr('spell.' + kind + '.name');
+    const label = cooling ? tr('spell.aria.cooling', { name: name, secs: secs })
+      : targeting ? tr('spell.aria.targeting', { name: name })
+      : tr('spell.aria.ready', { name: name });
     if (btn.getAttribute('aria-label') !== label) {
       btn.setAttribute('aria-label', label);
-      btn.title = def.name + ' (' + (kind === 'meteor' ? 'Q' : 'E') + ') — ' + (cooling
-        ? 'ready in ' + secs + 's'
-        : kind === 'meteor' ? 'tap the path to rain fireballs' : 'freeze all invaders for 3 seconds');
+      btn.title = cooling
+        ? tr('spell.title.cooling', { name: name, key: kind === 'meteor' ? 'Q' : 'E', secs: secs })
+        : tr('spell.' + kind + '.titleReady');
     }
   }
 
@@ -1355,13 +1391,13 @@
         state.nextLevelId = res.nextId;
       }
       Sfx.victory();
-      showBanner('Victory', 'The lair holds', 'victory', 1600);
+      showBanner(tr('banner.victory'), tr('banner.lairHolds'), 'victory', 1600);
       const nest = state.layout.nest;
       fxConfetti(nest.x, nest.y - 0.4, 36);
       fxStars(nest.x, nest.y - 0.3, '#ffe08a', 14, 2.4, 1.0);
     } else {
       Sfx.defeat();
-      showBanner('Defeat', 'The eggs are gone', 'danger', 1600);
+      showBanner(tr('banner.defeat'), tr('banner.eggsGone'), 'danger', 1600);
     }
     state.overTimer = setTimeout(showResult, won ? 1300 : 1050);
     syncHud(true);
@@ -1373,11 +1409,10 @@
     const nextLevel = state.nextLevelId ? L.getLevel(state.nextLevelId) : null;
     el.resultCard.classList.toggle('defeat', !won);
     el.resultEmblem.innerHTML = won ? EMBLEM_WIN : EMBLEM_LOSE;
-    el.resultKicker.textContent = (won ? 'Victory' : 'Defeat') + ' · Lv. ' + level.id;
-    el.resultTitle.textContent = won ? 'The Lair Holds!' : 'The Nest Is Empty';
-    el.resultSub.textContent = won
-      ? 'All fifteen waves lie broken at your gate. ' + level.name + ' is safe, and the invaders will remember the name of your dragons.'
-      : 'The last egg has been carried into the dark. Raise new guardians, rethink your runes, and take ' + level.name + ' back.';
+    const lname = levelName(level);
+    el.resultKicker.textContent = tr('result.kicker', { result: tr(won ? 'result.victory' : 'result.defeat'), id: level.id });
+    el.resultTitle.textContent = tr(won ? 'result.winTitle' : 'result.loseTitle');
+    el.resultSub.textContent = tr(won ? 'result.winSub' : 'result.loseSub', { level: lname });
     el.resultWaves.textContent = (won ? L.TOTAL_WAVES : state.wavesCleared) + ' / ' + L.TOTAL_WAVES;
     el.resultKills.textContent = String(state.kills);
     el.resultGold.textContent = String(Math.round(state.goldEarned));
@@ -1386,15 +1421,15 @@
     if (el.resultUnlock) {
       if (won && state.newlyUnlocked) {
         const unlocked = L.getLevel(state.newlyUnlocked);
-        el.resultUnlock.textContent = 'New level unlocked · Lv. ' + unlocked.id + ' · ' + unlocked.name;
+        el.resultUnlock.textContent = tr('result.newUnlock', { id: unlocked.id, name: levelName(unlocked) });
         el.resultUnlock.hidden = false;
         el.resultUnlock.classList.add('new');
       } else if (won && nextLevel) {
-        el.resultUnlock.textContent = 'Next level · Lv. ' + nextLevel.id + ' · ' + nextLevel.name;
+        el.resultUnlock.textContent = tr('result.nextLevel', { id: nextLevel.id, name: levelName(nextLevel) });
         el.resultUnlock.hidden = false;
         el.resultUnlock.classList.remove('new');
       } else if (won) {
-        el.resultUnlock.textContent = 'All six levels cleared — the three worlds are yours.';
+        el.resultUnlock.textContent = tr('result.allCleared');
         el.resultUnlock.hidden = false;
         el.resultUnlock.classList.remove('new');
       } else {
@@ -1404,7 +1439,7 @@
       }
     }
     const nextPlayable = won && nextLevel && (!Progress || Progress.isUnlocked(nextLevel.id));
-    el.resultBtn.textContent = nextPlayable ? 'Next Level' : 'Play Again';
+    el.resultBtn.textContent = tr(nextPlayable ? 'result.next' : 'result.playAgain');
     el.resultBtn.dataset.action = nextPlayable ? 'next' : 'again';
     renderSkills();
     el.resultOverlay.hidden = false;
@@ -1546,11 +1581,13 @@
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.lineJoin = 'round';
+      if ('direction' in c) c.direction = isKu() ? 'rtl' : 'ltr';
+      const floatFamily = isKu() ? '"Noto Sans Arabic", Tahoma, sans-serif' : '"Nunito Sans", system-ui, sans-serif';
       for (let i = 0; i < state.floats.length; i++) {
         const f = state.floats[i];
         const a = clamp(f.life / (f.maxLife * 0.42), 0, 1);
         c.globalAlpha = a;
-        c.font = '800 ' + f.size + 'px "Nunito Sans", system-ui, sans-serif';
+        c.font = '800 ' + f.size + 'px ' + floatFamily;
         c.lineWidth = f.size * 0.26;
         c.strokeStyle = 'rgba(8,5,14,0.92)';
         c.strokeText(f.text, f.x, f.y);
@@ -1643,16 +1680,30 @@
 
   function towerStatLines(t) {
     const s = towerStats(t);
-    if (t.type === 'fire') return [['Damage', String(s.dmg)], ['Rate', (1 / s.cd).toFixed(2) + '/s'], ['Range', s.range.toFixed(2)]];
-    if (t.type === 'ice') return [['Damage', String(s.dmg)], ['Slow', Math.round(s.slow * 100) + '%'], ['Range', s.range.toFixed(2)]];
-    return [['Damage', String(s.dmg)], ['Venom', s.dps + '/s · ' + s.dur + 's'], ['Range', s.range.toFixed(2)]];
+    const dmg = tr('panel.damage');
+    const rate = tr('panel.rate');
+    const range = tr('panel.range');
+    if (t.type === 'fire') return [[dmg, String(s.dmg)], [rate, (1 / s.cd).toFixed(2) + '/s'], [range, s.range.toFixed(2)]];
+    if (t.type === 'ice') return [[dmg, String(s.dmg)], [tr('panel.slow'), Math.round(s.slow * 100) + '%'], [range, s.range.toFixed(2)]];
+    return [[dmg, String(s.dmg)], [tr('panel.venom'), s.dps + '/s · ' + s.dur + 's'], [range, s.range.toFixed(2)]];
   }
 
   function towerDesc(t) {
     const s = towerStats(t);
-    if (t.type === 'fire') return s.trait + ' · splash ' + s.splash.toFixed(2) + ' tiles';
-    if (t.type === 'ice') return s.trait + ' · ' + (1 / s.cd).toFixed(2) + ' shards/s' + (t.level >= 3 ? ' · area chill' : '');
-    return s.trait + ' · ' + (1 / s.cd).toFixed(2) + ' spits/s' + (t.level >= 3 ? ' · spreads to nearby foes' : '');
+    const trait = towerTraitLabel(t.type, t.level);
+    if (t.type === 'fire') return tr('tower.desc.fire', { trait: trait, splash: s.splash.toFixed(2) });
+    if (t.type === 'ice') {
+      return tr('tower.desc.ice', {
+        trait: trait,
+        rate: (1 / s.cd).toFixed(2),
+        area: t.level >= 3 ? tr('tower.desc.iceArea') : ''
+      });
+    }
+    return tr('tower.desc.poison', {
+      trait: trait,
+      rate: (1 / s.cd).toFixed(2),
+      spread: t.level >= 3 ? tr('tower.desc.poisonSpread') : ''
+    });
   }
 
   function deselectTower() {
@@ -1683,8 +1734,8 @@
       ui.panelKey = key;
       ui.panelAfford = null;
       el.towerPanel.style.setProperty('--pc', def.color);
-      el.tpName.textContent = def.name;
-      el.tpLevel.textContent = 'Lv. ' + t.level;
+      el.tpName.textContent = towerLabel(t.type);
+      el.tpLevel.textContent = tr('panel.level', { level: t.level });
       el.tpDesc.textContent = towerDesc(t);
       const lines = towerStatLines(t);
       for (let i = 0; i < 3; i++) {
@@ -1699,14 +1750,14 @@
     if (ui.panelAfford !== affordKey) {
       ui.panelAfford = affordKey;
       el.tpUpgrade.disabled = maxed || state.gold < cost;
-      el.tpUpgradeLabel.textContent = maxed ? 'Fully Grown' : 'Upgrade';
-      el.tpUpgradeCost.innerHTML = maxed ? 'Max' : COIN_HTML + cost;
-      el.tpUpgrade.title = maxed ? 'This dragon has reached its final form' : 'Upgrade to Level ' + (t.level + 1) + ' (' + cost + ' gold) — hotkey U';
-      el.tpUpgrade.setAttribute('aria-label', maxed ? 'Fully grown' : 'Upgrade to level ' + (t.level + 1) + ' for ' + cost + ' gold');
+      el.tpUpgradeLabel.textContent = maxed ? tr('panel.fullyGrown') : tr('panel.upgrade');
+      el.tpUpgradeCost.innerHTML = maxed ? tr('panel.max') : COIN_HTML + cost;
+      el.tpUpgrade.title = maxed ? tr('panel.fullyGrownTitle') : tr('panel.upgradeTitle', { level: t.level + 1, cost: cost });
+      el.tpUpgrade.setAttribute('aria-label', maxed ? tr('panel.fullyGrownAria') : tr('panel.upgradeAria', { level: t.level + 1, cost: cost }));
       const refund = Math.floor(t.invested * L.SELL_REFUND);
       el.tpSellValue.textContent = '+' + refund;
-      el.tpSell.title = 'Sell for ' + refund + ' gold — hotkey X';
-      el.tpSell.setAttribute('aria-label', 'Sell for ' + refund + ' gold');
+      el.tpSell.title = tr('panel.sellTitle', { refund: refund });
+      el.tpSell.setAttribute('aria-label', tr('panel.sellAria', { refund: refund }));
     }
   }
 
@@ -1714,22 +1765,23 @@
     if (!el.goldValue) return;
 
     const level = L.getLevel(state.levelId);
-    const levelKey = level.id + '|' + level.name;
+    const levelKey = level.id + '|' + levelName(level) + '|' + (I18n ? I18n.lang : 'en');
     if (levelKey !== ui.levelKey) {
       ui.levelKey = levelKey;
-      if (el.hudLevelCode) el.hudLevelCode.textContent = 'Lv. ' + level.id;
-      if (el.hudLevelName) el.hudLevelName.textContent = level.name;
+      if (el.hudLevelCode) el.hudLevelCode.textContent = tr('hud.levelCode', { id: level.id });
+      if (el.hudLevelName) el.hudLevelName.textContent = levelName(level);
       if (el.hudLevel) {
         el.hudLevel.dataset.theme = level.theme;
-        el.hudLevel.title = 'Lv. ' + level.id + ' · ' + level.name + ' — ' + L.getWorld(level.world).name;
+        el.hudLevel.title = tr('hud.levelFull', { id: level.id, name: levelName(level), world: worldName(L.getWorld(level.world)) });
       }
     }
 
     const gold = Math.floor(state.gold);
-    if (gold !== ui.gold) {
-      ui.gold = gold;
+    const goldKey = gold + '|' + (I18n ? I18n.lang : 'en');
+    if (goldKey !== ui.gold) {
+      ui.gold = goldKey;
       el.goldValue.textContent = String(gold);
-      el.statGold.title = 'Gold: ' + gold + ' — earned by defeating invaders';
+      el.statGold.title = tr('stat.goldFull', { gold: gold });
     }
 
     const waveShown = clamp(state.wave, 1, L.TOTAL_WAVES);
@@ -1765,22 +1817,23 @@
     const pending = Math.max(0, state.waveTotal - state.spawnIndex);
     const remaining = alive + pending;
     const def = L.WAVES[clamp(state.wave, 1, L.TOTAL_WAVES) - 1];
+    const defName = waveLabel(clamp(state.wave, 1, L.TOTAL_WAVES));
     let count = 0;
     for (const g of def.groups) count += g.count;
     let title, sub, disabled, inProgress;
     if (state.phase === 'menu') {
-      title = 'Start Wave 1'; sub = 'The invaders are gathering…'; disabled = true; inProgress = true;
+      title = tr('wave.gatheringTitle'); sub = tr('wave.gatheringSub'); disabled = true; inProgress = true;
     } else if (state.phase === 'won') {
-      title = 'Victory'; sub = 'All fifteen waves survived'; disabled = true; inProgress = true;
+      title = tr('wave.victoryTitle'); sub = tr('wave.victorySub'); disabled = true; inProgress = true;
     } else if (state.phase === 'lost') {
-      title = 'Defeat'; sub = 'The eggs are gone'; disabled = true; inProgress = true;
+      title = tr('wave.defeatTitle'); sub = tr('wave.defeatSub'); disabled = true; inProgress = true;
     } else if (state.waveActive) {
-      title = 'Wave ' + state.wave + ' · ' + def.name;
-      sub = remaining + (remaining === 1 ? ' invader' : ' invaders') + ' remaining';
+      title = tr('wave.activeTitle', { wave: state.wave, name: defName });
+      sub = tr(remaining === 1 ? 'wave.remaining.one' : 'wave.remaining.other', { count: remaining });
       disabled = true; inProgress = true;
     } else {
-      title = 'Start Wave ' + state.wave;
-      sub = count + ' invaders · ' + def.name;
+      title = tr('wave.startTitle', { wave: state.wave });
+      sub = tr('wave.startSub', { count: count, name: defName });
       disabled = false; inProgress = false;
     }
     const btnKey = [title, sub, disabled, inProgress].join('|');
@@ -1821,24 +1874,26 @@
     }
 
     const sp = state.speed + '×';
-    if (el.speedLabel.textContent !== sp) {
+    const spKey = sp + '|' + (I18n ? I18n.lang : 'en');
+    if (ui.speedKey !== spKey) {
+      ui.speedKey = spKey;
       el.speedLabel.textContent = sp;
-      el.speedBtn.setAttribute('aria-label', 'Game speed ' + sp + ', tap to change');
-      el.speedBtn.title = 'Game speed ' + sp + ' (F)';
+      el.speedBtn.setAttribute('aria-label', tr('speed.aria', { speed: sp }));
+      el.speedBtn.title = tr('speed.title', { speed: sp });
     }
 
     let note;
     if (state.buildType) {
       const bd = TT[state.buildType];
-      note = 'Tap a glowing <b>' + bd.short.toLowerCase() + ' rune tile</b> beside the path to summon a dragon. <b>' + bd.cost + ' gold</b> each.';
+      note = tr('dock.note.build', { type: towerShortLabel(state.buildType), cost: bd.cost });
     } else if (state.selectedTower) {
       note = state.selectedTower.level >= TT[state.selectedTower.type].levels.length
-        ? 'This dragon has reached <b>maximum power</b>. Sell it to recover 70% of your gold.'
-        : 'Tap the dragon again or press <b>Upgrade</b> to strengthen it, or <b>Sell</b> to recover 70% of its gold.';
+        ? tr('dock.note.selectedMax')
+        : tr('dock.note.selected');
     } else if (state.phase === 'playing' && !state.waveActive) {
-      note = 'Place your dragons, then press <b>Start Wave ' + state.wave + '</b> when ready.';
+      note = tr('dock.note.place', { wave: state.wave });
     } else {
-      note = 'Pick a dragon, then tap a <b>rune tile</b> beside the path to summon it.';
+      note = tr('dock.note.default');
     }
     if (note !== ui.noteKey) {
       ui.noteKey = note;
@@ -1904,7 +1959,7 @@
         castMeteor(world.x, world.y);
       } else {
         Sfx.error();
-        showToast('Choose a spot inside the dungeon for the Meteor Storm.', 'danger', 1600);
+        showToast(tr('toast.chooseMeteorSpot'), 'danger', 1600);
       }
       return;
     }
@@ -1943,7 +1998,7 @@
       state.buildType = type;
       deselectTower();
       if (state.gold < def.cost) {
-        showToast(def.name + ' costs ' + def.cost + ' gold — you need ' + (def.cost - Math.floor(state.gold)) + ' more.', 'danger', 2000);
+        showToast(tr('toast.towerCost', { dragon: towerLabel(type), cost: def.cost, missing: def.cost - Math.floor(state.gold) }), 'danger', 2000);
         Sfx.error();
       } else {
         Sfx.select();
@@ -1961,8 +2016,8 @@
     el.pauseOverlay.hidden = !state.paused;
     el.pauseBtn.classList.toggle('active', state.paused);
     el.pauseBtn.setAttribute('aria-pressed', state.paused ? 'true' : 'false');
-    el.pauseBtn.setAttribute('aria-label', state.paused ? 'Resume game' : 'Pause game');
-    el.pauseBtn.title = state.paused ? 'Resume (P)' : 'Pause (P)';
+    el.pauseBtn.setAttribute('aria-label', state.paused ? tr('pause.resumeAria') : tr('hud.pauseAria'));
+    el.pauseBtn.title = state.paused ? tr('pause.resumeTitle') : tr('hud.pauseTitle');
     if (state.paused) {
       state.hoverCell = null;
       state.spellTargeting = null;
@@ -1981,9 +2036,9 @@
   function updateSoundButton() {
     const muted = Sfx.isMuted();
     el.soundBtn.classList.toggle('muted', muted);
-    el.soundBtn.setAttribute('aria-label', muted ? 'Unmute music and sound' : 'Mute music and sound');
+    el.soundBtn.setAttribute('aria-label', muted ? tr('sound.unmuteAria') : tr('sound.muteAria'));
     el.soundBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
-    el.soundBtn.title = muted ? 'Music & sound off (M)' : 'Music & sound on (M)';
+    el.soundBtn.title = muted ? tr('sound.offTitle') : tr('sound.onTitle');
   }
 
   /* ------------------------------------------------------------------ */
@@ -1997,18 +2052,18 @@
   }
 
   function skillStatRows(key, stats) {
-    if (key === 'startingGold') return [['Starting gold', String(stats.gold)]];
+    if (key === 'startingGold') return [[tr('skill.stat.startingGold'), String(stats.gold)]];
     if (key === 'fireMastery') return [
-      ['Fireball damage', pctText(stats.damagePct)],
-      ['Splash radius', pctText(stats.splashPct)]
+      [tr('skill.stat.fireDamage'), pctText(stats.damagePct)],
+      [tr('skill.stat.splashRadius'), pctText(stats.splashPct)]
     ];
     if (key === 'iceMastery') return [
-      ['Slow strength', pctText(stats.slowPct)],
-      ['Freeze duration', pctText(stats.durationPct)]
+      [tr('skill.stat.slowStrength'), pctText(stats.slowPct)],
+      [tr('skill.stat.freezeDuration'), pctText(stats.durationPct)]
     ];
     return [
-      ['Poison damage', pctText(stats.damagePct)],
-      ['Attack speed', pctText(stats.ratePct)]
+      [tr('skill.stat.poisonDamage'), pctText(stats.damagePct)],
+      [tr('skill.stat.attackSpeed'), pctText(stats.ratePct)]
     ];
   }
 
@@ -2016,7 +2071,7 @@
     if (!container) return;
     let html = '';
     for (const row of rows) {
-      html += '<div class="skill-stat-row"><span>' + row[0] + '</span><strong>' + row[1] + '</strong></div>';
+      html += '<div class="skill-stat-row"><span>' + esc(row[0]) + '</span><strong>' + esc(row[1]) + '</strong></div>';
     }
     container.innerHTML = html;
   }
@@ -2036,14 +2091,15 @@
       if (active) selectedTile = tile;
       tile.classList.toggle('selected', active);
       tile.setAttribute('aria-selected', active ? 'true' : 'false');
-      tile.setAttribute('aria-label', Skills.DEFS[key].name + ', level ' + level + ' of ' + Skills.MAX_LEVEL);
+      tile.setAttribute('aria-label', tr('skills.tileAria', { name: skillName(key), level: level, max: Skills.MAX_LEVEL }));
+      const nameEl = tile.querySelector('.skill-tile-name');
+      if (nameEl) nameEl.textContent = skillName(key);
       const lvlEl = tile.querySelector('.skill-tile-level');
       if (lvlEl) lvlEl.textContent = level + ' / ' + Skills.MAX_LEVEL;
       const bar = tile.querySelector('.skill-progress i');
       if (bar) bar.style.setProperty('--pct', Math.round((level / Skills.MAX_LEVEL) * 100) + '%');
     }
 
-    const def = Skills.DEFS[selected];
     const level = Skills.getLevel(selected);
     const maxed = level >= Skills.MAX_LEVEL;
     const current = Skills.getStats(selected, level);
@@ -2055,14 +2111,16 @@
       if (icon) el.skillDetailIcon.innerHTML = icon.innerHTML;
     }
     if (el.skillDetailKicker) {
-      el.skillDetailKicker.textContent = maxed ? 'Mastered · Level ' + level + ' / ' + Skills.MAX_LEVEL : 'Level ' + level + ' of ' + Skills.MAX_LEVEL;
+      el.skillDetailKicker.textContent = maxed
+        ? tr('skills.masteredKicker', { level: level, max: Skills.MAX_LEVEL })
+        : tr('skills.levelOf', { level: level, max: Skills.MAX_LEVEL });
     }
-    if (el.skillDetailName) el.skillDetailName.textContent = def.name;
-    if (el.skillDetailDesc) el.skillDetailDesc.textContent = def.desc;
+    if (el.skillDetailName) el.skillDetailName.textContent = skillName(selected);
+    if (el.skillDetailDesc) el.skillDetailDesc.textContent = skillDesc(selected);
     setSkillRows(el.skillCurrentStats, skillStatRows(selected, current));
     if (maxed) {
       if (el.skillNextCard) el.skillNextCard.classList.add('maxed');
-      setSkillRows(el.skillNextStats, [['Status', 'Maxed']]);
+      setSkillRows(el.skillNextStats, [[tr('skills.statusLabel'), tr('skills.statusMaxed')]]);
     } else {
       if (el.skillNextCard) el.skillNextCard.classList.remove('maxed');
       setSkillRows(el.skillNextStats, skillStatRows(selected, next));
@@ -2072,27 +2130,23 @@
     const note = el.skillUpgradeNote;
     if (maxed || cost == null) {
       el.skillUpgradeBtn.disabled = true;
-      el.skillUpgradeLabel.textContent = 'Fully Mastered';
+      el.skillUpgradeLabel.textContent = tr('skills.fullyMastered');
       el.skillUpgradeCost.innerHTML = '';
       if (note) {
-        note.textContent = selected === 'startingGold'
-          ? 'The vault of the ancients lies open before every run.'
-          : 'This dragon mastery has reached its peak.';
+        note.textContent = tr(selected === 'startingGold' ? 'skills.note.startingGoldMax' : 'skills.note.masteryMax');
         note.className = 'skill-upgrade-note ok';
       }
     } else {
       const affordable = legacy >= cost;
       el.skillUpgradeBtn.disabled = !affordable;
-      el.skillUpgradeLabel.textContent = 'Upgrade';
+      el.skillUpgradeLabel.textContent = tr('skills.upgrade');
       el.skillUpgradeCost.innerHTML = COIN_HTML + '<span>' + cost + '</span>';
       if (note) {
         if (affordable) {
-          note.textContent = selected === 'startingGold'
-            ? 'Starting Gold applies to your next run.'
-            : 'Mastery applies immediately to your dragons.';
+          note.textContent = tr(selected === 'startingGold' ? 'skills.note.startingGoldApply' : 'skills.note.masteryApply');
           note.className = 'skill-upgrade-note';
         } else {
-          note.textContent = 'Need ' + (cost - legacy) + ' more Legacy Gold.';
+          note.textContent = tr('skills.note.needLegacy', { n: cost - legacy });
           note.className = 'skill-upgrade-note warn';
         }
       }
@@ -2163,11 +2217,12 @@
     for (const world of L.WORLDS) {
       const levels = L.LEVELS.filter((l) => l.world === world.index);
       const cleared = levels.filter((l) => snap.completed.indexOf(l.id) >= 0).length;
-      html += '<section class="map-world theme-' + world.id + '" data-world="' + world.id + '" aria-label="' + world.name + '">';
+      const wName = worldName(world);
+      html += '<section class="map-world theme-' + world.id + '" data-world="' + world.id + '" aria-label="' + esc(wName) + '">';
       html += '<header class="world-head">';
-      html += '<span class="world-roman" aria-hidden="true">' + world.roman + '</span>';
-      html += '<div class="world-copy"><p class="world-kicker">World ' + world.roman + ' · ' + world.tagline + '</p><h3>' + world.name + '</h3><p class="world-blurb">' + world.blurb + '</p></div>';
-      html += '<span class="world-badge">' + cleared + ' / ' + levels.length + ' cleared</span>';
+      html += '<span class="world-roman" aria-hidden="true">' + esc(world.roman) + '</span>';
+      html += '<div class="world-copy"><p class="world-kicker">' + esc(tr('map.worldLabel', { roman: world.roman, tagline: worldTagline(world) })) + '</p><h3>' + esc(wName) + '</h3><p class="world-blurb">' + esc(worldBlurb(world)) + '</p></div>';
+      html += '<span class="world-badge">' + esc(tr('map.clearedCount', { cleared: cleared, total: levels.length })) + '</span>';
       html += '</header><div class="world-levels">';
       for (const level of levels) {
         const unlocked = snap.unlocked.indexOf(level.id) >= 0;
@@ -2179,17 +2234,18 @@
         if (completed) cls.push('completed');
         if (current) cls.push('current');
         if (last) cls.push('last-played');
-        const stateText = !unlocked ? 'Locked' : completed ? '✓ Cleared' : current ? 'Selected' : 'Open';
-        const aria = 'Lv. ' + level.id + ' ' + level.name + (unlocked ? (completed ? ', cleared, replay' : ', ready') : ', locked');
+        const stateText = !unlocked ? tr('map.state.locked') : completed ? tr('map.state.completed') : current ? tr('map.state.current') : tr('map.state.open');
+        const ariaState = !unlocked ? tr('map.aria.locked') : completed ? tr('map.aria.completed') : tr('map.aria.ready');
+        const aria = tr('map.aria', { id: level.id, name: levelName(level), state: ariaState });
         let pips = '';
         for (let d = 1; d <= 5; d++) pips += '<i class="diff-pip' + (d <= level.difficulty ? ' on' : '') + '"></i>';
-        html += '<button class="' + cls.join(' ') + '" type="button" data-level="' + level.id + '"' + (unlocked ? '' : ' disabled') + ' aria-label="' + aria + '">';
-        html += '<span class="level-top"><span class="level-code">Lv. ' + level.id + '</span><span class="level-state">' + stateText + '</span></span>';
+        html += '<button class="' + cls.join(' ') + '" type="button" data-level="' + level.id + '"' + (unlocked ? '' : ' disabled') + ' aria-label="' + esc(aria) + '">';
+        html += '<span class="level-top"><span class="level-code">' + esc(tr('hud.levelCode', { id: level.id })) + '</span><span class="level-state">' + esc(stateText) + '</span></span>';
         html += '<span class="level-emblem" aria-hidden="true">' + levelEmblem(level) + '</span>';
-        html += '<strong class="level-name">' + level.name + '</strong>';
-        html += '<span class="level-route">' + level.route + '</span>';
-        html += '<span class="level-foot"><span class="level-waves">15 waves</span><span class="level-diff" aria-label="Difficulty ' + level.difficulty + ' of 5">' + pips + '</span></span>';
-        if (last && unlocked) html += '<span class="level-resume">Last played</span>';
+        html += '<strong class="level-name">' + esc(levelName(level)) + '</strong>';
+        html += '<span class="level-route">' + esc(levelRoute(level)) + '</span>';
+        html += '<span class="level-foot"><span class="level-waves">' + esc(tr('map.routeWaves')) + '</span><span class="level-diff" aria-label="' + esc(tr('map.difficultyAria', { d: level.difficulty })) + '">' + pips + '</span></span>';
+        if (last && unlocked) html += '<span class="level-resume">' + esc(tr('map.lastPlayed')) + '</span>';
         html += '</button>';
       }
       html += '</div></section>';
@@ -2227,7 +2283,36 @@
     if (state.phase === 'playing' && state.paused && !mapUi.fromPaused) setPaused(false);
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Language switching                                                  */
+  /* ------------------------------------------------------------------ */
+  function handleLanguageChange() {
+    if (state.layout && Art) state.board = Art.buildBoard(state.layout);
+    ui.levelKey = null; ui.gold = null; ui.panelKey = null; ui.panelAfford = null;
+    ui.noteKey = null; ui.waveBtnKey = null; ui.cardsKey = null; ui.speedKey = null;
+    ui.dotsKey = null; ui.pipsKey = null;
+    updateSoundButton();
+    if (el.pauseBtn) {
+      el.pauseBtn.setAttribute('aria-label', state.paused ? tr('pause.resumeAria') : tr('hud.pauseAria'));
+      el.pauseBtn.title = state.paused ? tr('pause.resumeTitle') : tr('hud.pauseTitle');
+    }
+    renderSkills();
+    if (mapUi.open) renderMap();
+    if (state.booted) {
+      syncHud(true);
+      if (el.resultOverlay && !el.resultOverlay.hidden) showResult();
+    }
+  }
+
   function bindEvents() {
+    for (const btn of el.langBtns) {
+      btn.addEventListener('click', () => {
+        Sfx.unlock();
+        Sfx.click();
+        if (I18n) I18n.toggleLang();
+      });
+    }
+    window.addEventListener('lair:language', handleLanguageChange);
     canvas.addEventListener('pointerdown', (ev) => {
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
       ev.preventDefault();

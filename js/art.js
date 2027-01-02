@@ -1157,10 +1157,13 @@
       rr(c, -28, -6.5, 56, 13, 4);
       c.stroke();
       c.fillStyle = 'rgba(255,224,170,0.88)';
-      c.font = '700 11px Cinzel, Georgia, serif';
+      const isKu = !!(global.I18n && global.I18n.isRTL());
+      c.font = isKu ? '700 10px "Noto Sans Arabic", Tahoma, sans-serif' : '700 11px Cinzel, Georgia, serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText('ENTRANCE', 0, 0.5);
+      if ('direction' in c) c.direction = isKu ? 'rtl' : 'ltr';
+      const entranceLabel = (global.I18n && global.I18n.t('canvas.entrance')) || 'ENTRANCE';
+      c.fillText(entranceLabel, 0, 0.5);
       c.restore();
 
       // warning banner beneath the gate
