@@ -665,14 +665,27 @@
     ctx.translate(o.x, o.y);
     if (ghost) ctx.globalAlpha = (o.alpha == null ? 0.62 : o.alpha);
 
-    // soft ground shadow + type glow
+    // layered ground shadow: contact core, broad falloff, and raised pedestal depth
     const sh = ctx.createRadialGradient(0.02, 0.05, 0.05, 0.02, 0.05, r * 1.36);
     sh.addColorStop(0, 'rgba(0,0,0,0.55)');
     sh.addColorStop(0.7, 'rgba(0,0,0,0.22)');
     sh.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = sh;
+    ctx.save();
+    ctx.translate(0.02, 0.075);
+    ctx.scale(1, 0.58);
     circle(ctx, 0.02, 0.05, r * 1.36);
     ctx.fill();
+    ctx.restore();
+
+    // small elevated-stone shadow and warm/cool lift at the pedestal edge
+    ctx.save();
+    ctx.translate(0.035, 0.11);
+    ctx.scale(1, 0.28);
+    circle(ctx, 0, 0, r * 1.06);
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.fill();
+    ctx.restore();
 
     const auraA = level >= 3 ? 0.28 : level === 2 ? 0.18 : 0.12;
     const aura = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r * 1.55);
@@ -682,6 +695,23 @@
     ctx.fillStyle = aura;
     circle(ctx, 0, 0, r * 1.55);
     ctx.fill();
+
+    // fire dragons project a soft animated pool of warmth onto the floor
+    if (o.type === 'fire' && !ghost) {
+      const flicker = 0.92 + 0.08 * Math.sin(time * 5.2 + phase);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(0, 0.1);
+      ctx.scale(1, 0.46);
+      const fireFloor = ctx.createRadialGradient(0, 0, 0.04, 0, 0, r * 1.25 * flicker);
+      fireFloor.addColorStop(0, 'rgba(255,181,70,0.34)');
+      fireFloor.addColorStop(0.55, 'rgba(255,92,28,0.16)');
+      fireFloor.addColorStop(1, 'rgba(255,70,20,0)');
+      ctx.fillStyle = fireFloor;
+      circle(ctx, 0, 0, r * 1.25 * flicker);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // slowly turning summoning ring beneath the pedestal
     if (!ghost) {
@@ -2747,15 +2777,20 @@
     const S = (o.radius / 0.26) * (o.elite ? 1.13 : 1) * (o.age != null ? Math.min(1, 0.45 + o.age * 3.2) : 1);
     const walk = o.walk || 0;
     const time = o.time || 0;
+    const breath = 1 + Math.sin(time * (o.waiting ? 2.8 : 2.05) + walk) * (o.waiting ? 0.018 : 0.012);
     const bob = Math.sin(walk * 2.0) * 0.018 + (o.waiting ? Math.sin(time * 2.8 + walk) * 0.012 : 0);
     const x = o.x, y = o.y;
 
-    // ground shadow
+    // layered soft ground shadow: blurred contact plus broad ambient falloff
     ctx.save();
     ctx.translate(x + 0.025 * S, y + 0.055 * S);
-    ctx.scale(1, 0.6);
-    circle(ctx, 0, 0, (o.boss ? 0.36 : 0.27) * S);
-    ctx.fillStyle = o.boss ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0.5)';
+    ctx.scale(1, 0.58);
+    circle(ctx, 0, 0, (o.boss ? 0.42 : 0.31) * S);
+    const broad = ctx.createRadialGradient(0, 0, 0.02, 0, 0, (o.boss ? 0.42 : 0.31) * S);
+    broad.addColorStop(0, o.boss ? 'rgba(0,0,0,0.68)' : 'rgba(0,0,0,0.56)');
+    broad.addColorStop(0.62, o.boss ? 'rgba(0,0,0,0.42)' : 'rgba(0,0,0,0.32)');
+    broad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = broad;
     ctx.fill();
     ctx.restore();
 
@@ -2848,7 +2883,7 @@
     ctx.save();
     ctx.translate(x, y + bob);
     ctx.rotate(o.angle || 0);
-    ctx.scale(S, S);
+    ctx.scale(S * breath, S * (2 - breath));
     const flick = Math.sin(walk * 2.0 + 0.7) * 0.035;
 
     // Thieves slip partially out of sight while their stealth is active.
@@ -4415,11 +4450,17 @@
       ctx.fill();
     }
 
-    // soft ground shadow
+    // realistic soft ground shadow beneath the egg
     if (o.shadow !== false) {
-      ellipsePath(ctx, s * 0.08, s * 0.5, s * 0.32, s * 0.1, 0);
-      ctx.fillStyle = 'rgba(0,0,0,0.36)';
+      ctx.save();
+      ellipsePath(ctx, s * 0.10, s * 0.52, s * 0.38, s * 0.13, 0);
+      const eggShadow = ctx.createRadialGradient(s * 0.10, s * 0.52, s * 0.02, s * 0.10, s * 0.52, s * 0.38);
+      eggShadow.addColorStop(0, 'rgba(0,0,0,0.48)');
+      eggShadow.addColorStop(0.62, 'rgba(0,0,0,0.26)');
+      eggShadow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = eggShadow;
       ctx.fill();
+      ctx.restore();
     }
 
     // golden alarm ring

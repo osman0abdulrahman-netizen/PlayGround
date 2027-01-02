@@ -1898,15 +1898,17 @@
     }
     // nest hoard warmth
     glow(layout.nest.x * U, layout.nest.y * U, layout.nest.rx * U * 1.5, 255, 146, 58, 0.16);
-    // decor lights
-    for (const d of layout.decor) {
+    // decor point lights with soft, pulsing floor illumination
+    for (let di = 0; di < layout.decor.length; di++) {
+      const d = layout.decor[di];
       const x = d.x * U, y = d.y * U;
-      if (d.type === 'brazier' || d.type === 'lavaVent') glow(x, y, 112, 255, 122, 44, d.type === 'lavaVent' ? 0.25 : 0.2);
+      const pulse = 0.88 + 0.12 * Math.sin(performance.now() * 0.0022 + di * 1.71);
+      if (d.type === 'brazier' || d.type === 'lavaVent') glow(x, y, 112 * pulse, 255, 122, 44, (d.type === 'lavaVent' ? 0.25 : 0.2) * pulse);
       else if (d.type === 'crystal') {
-        if (d.theme === 'ice') glow(x, y, 92, 76, 192, 255, 0.2);
-        else if ((d.h || 0.5) < 0.5) glow(x, y, 86, 70, 224, 230, 0.15);
-        else glow(x, y, 86, 156, 104, 255, 0.15);
-      } else if (d.type === 'mushroom') glow(x, y, 72, 94, 218, 204, 0.09);
+        if (d.theme === 'ice') glow(x, y, 92 * pulse, 76, 192, 255, 0.2 * pulse);
+        else if ((d.h || 0.5) < 0.5) glow(x, y, 86 * pulse, 70, 224, 230, 0.15 * pulse);
+        else glow(x, y, 86 * pulse, 156, 104, 255, 0.15 * pulse);
+      } else if (d.type === 'mushroom') glow(x, y, 72 * pulse, 94, 218, 204, 0.09 * pulse);
     }
     // tiny drifting dust motes / snow / cinders caught in the light
     for (let i = 0; i < 70; i++) {
@@ -1944,6 +1946,16 @@
     c.lineWidth = 2.2;
     rr(c, 14, 14, W - 28, H - 28, 20);
     c.stroke();
+    // raised bevel highlights: bright upper lip and deep lower drop edge
+    c.strokeStyle = 'rgba(255,232,198,0.16)';
+    c.lineWidth = 1.2;
+    rr(c, 9, 9, W - 18, H - 18, 23);
+    c.stroke();
+    c.strokeStyle = 'rgba(0,0,0,0.72)';
+    c.lineWidth = 3.5;
+    rr(c, 4, 4, W - 8, H - 8, 27);
+    c.stroke();
+
     c.strokeStyle = 'rgba(190,160,230,0.09)';
     c.lineWidth = 1;
     rr(c, 19, 19, W - 38, H - 38, 17);
