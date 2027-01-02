@@ -160,6 +160,7 @@
     el.pauseBtn = $('pause-btn');
     el.soundBtn = $('sound-btn');
     el.langBtn = $('lang-btn');
+    el.langBtns = Array.from(document.querySelectorAll('.lang-toggle'));
     el.skillsBtn = $('skills-btn');
     el.introSkillsBtn = $('intro-skills-btn');
     el.pauseSkillsBtn = $('pause-skills-btn');
@@ -2304,8 +2305,8 @@
   }
 
   function bindEvents() {
-    if (el.langBtn) {
-      el.langBtn.addEventListener('click', () => {
+    for (const btn of el.langBtns) {
+      btn.addEventListener('click', () => {
         Sfx.unlock();
         Sfx.click();
         if (I18n) I18n.toggleLang();
