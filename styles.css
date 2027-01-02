@@ -560,6 +560,14 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
 }
+.intro-overlay {
+  background:
+    linear-gradient(180deg, rgba(8, 5, 10, 0.08) 0%, rgba(8, 5, 10, 0.16) 52%, rgba(8, 5, 10, 0.82) 100%),
+    url('assets/art/main-menu-cavern.png') center 44% / cover no-repeat,
+    radial-gradient(ellipse at 50% 40%, #30211f, #09070d 78%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
 .intro-card {
   position: relative;
@@ -568,9 +576,11 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
   padding: 26px 38px 22px;
   text-align: center;
   border-radius: 28px;
-  background: linear-gradient(165deg, rgba(37, 28, 61, 0.975) 0%, rgba(19, 13, 33, 0.985) 48%, rgba(11, 8, 20, 0.99) 100%);
-  border: 1px solid rgba(255, 208, 130, 0.32);
-  box-shadow: 0 34px 90px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.035), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 80px rgba(255, 150, 60, 0.07);
+  background:
+    linear-gradient(180deg, rgba(12, 8, 14, 0.82), rgba(18, 10, 14, 0.94) 78%, rgba(8, 6, 10, 0.98)),
+    radial-gradient(circle at 50% 0%, rgba(255, 122, 50, 0.12), transparent 58%);
+  border: 1px solid rgba(255, 208, 130, 0.48);
+  box-shadow: 0 34px 90px rgba(0, 0, 0, 0.78), inset 0 0 0 3px rgba(74, 42, 24, 0.7), inset 0 0 0 4px rgba(255, 207, 112, 0.12), 0 0 80px rgba(255, 150, 60, 0.12);
   overflow: hidden;
   animation: overlayIn 0.35s ease-out;
 }
@@ -587,7 +597,12 @@ button:focus-visible { outline: 2px solid #ffd77a; outline-offset: 2px; }
   letter-spacing: 0.04em; text-transform: uppercase;
   background: linear-gradient(180deg, #fff7e0 4%, #ffd273 48%, #e5892c 96%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 4px 0 rgba(30, 10, 0, 0.55)) drop-shadow(0 0 24px rgba(255, 160, 60, 0.25));
+  text-shadow:
+    0 2px 0 #6f2d12,
+    0 5px 0 #35140d,
+    0 9px 18px rgba(0, 0, 0, 0.95),
+    0 0 26px rgba(255, 118, 42, 0.34);
+  filter: drop-shadow(0 2px 0 #b85a22) drop-shadow(0 0 14px rgba(255, 145, 55, 0.28));
 }
 .intro-tagline { position: relative; margin: 8px 0 0; font-family: var(--font-display); font-weight: 700; font-size: 15px; letter-spacing: 0.24em; text-transform: uppercase; color: #e2c694; }
 .intro-lede { position: relative; margin: 13px auto 0; max-width: 470px; font-size: 14px; font-weight: 600; line-height: 1.55; color: #c7bade; }
