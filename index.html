@@ -257,6 +257,7 @@
         <div class="intro-actions">
           <button id="start-btn" class="btn-primary intro-start" type="button" data-i18n="intro.start">Start Game</button>
           <button id="intro-skills-btn" class="btn btn-ghost intro-skills-btn" type="button" data-i18n="intro.skills">Skills &amp; Upgrades</button>
+          <button id="intro-book-btn" class="btn btn-ghost intro-book-btn" type="button" data-i18n="book.open">Enemy Book</button>
           <button id="intro-lang-btn" class="btn btn-ghost intro-lang-btn lang-toggle" type="button" aria-label="Switch language between Kurdish and English" title="Switch language · گۆڕینی زمان" data-i18n-aria="lang.aria" data-i18n-title="lang.title">
             <svg class="lang-globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 12h17M12 3c2.8 2.6 4.2 5.6 4.2 9s-1.4 6.4-4.2 9c-2.8-2.6-4.2-5.6-4.2-9S9.2 5.6 12 3z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
             <span data-i18n="lang.toggle">کوردی / EN</span>
@@ -332,6 +333,52 @@
         </header>
         <div class="map-body">
           <div class="map-worlds" id="map-worlds"></div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ============ ENEMY BOOK OVERLAY ============ -->
+    <div id="book-overlay" class="overlay book-overlay" role="dialog" aria-modal="true" aria-labelledby="book-title" hidden>
+      <div class="enemy-book">
+        <header class="book-topbar">
+          <span class="book-emblem" aria-hidden="true">
+            <svg viewBox="0 0 64 64"><path d="M10 14c7-3 14-3 22 1v38c-8-4-15-4-22-1z" fill="#3b2313" stroke="#e5bc74" stroke-width="2.4" stroke-linejoin="round"/><path d="M54 14c-7-3-14-3-22 1v38c8-4 15-4 22-1z" fill="#4a2c17" stroke="#e5bc74" stroke-width="2.4" stroke-linejoin="round"/><path d="M32 15v38" stroke="#e5bc74" stroke-width="2"/><path d="M16 23h10M16 29h10M16 35h8M38 23h10M38 29h10M38 35h8" stroke="#c99955" stroke-width="1.7" stroke-linecap="round"/><path d="M32 9c7 0 11 5 11 11-2-2-5-3-8-3l-3-4-3 4c-3 0-6 1-8 3 0-6 4-11 11-11z" fill="#ffcf70" stroke="#5a2f0d" stroke-width="1.8"/></svg>
+          </span>
+          <div class="book-heading">
+            <p class="book-kicker" data-i18n="book.kicker">Ancient Bestiary</p>
+            <h2 id="book-title" data-i18n="book.title">Enemy Book</h2>
+          </div>
+          <button id="book-close" class="book-close" type="button" aria-label="Close Enemy Book" data-i18n-aria="book.closeAria">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="book-spread">
+          <section class="book-page book-page-left" aria-label="Enemy portraits" data-i18n-aria="book.leftAria">
+            <div class="book-page-heading"><span data-i18n="book.leftTitle">Invaders</span></div>
+            <div class="book-grid" id="book-grid" role="tablist" aria-label="Choose an enemy to inspect" data-i18n-aria="book.gridAria"></div>
+            <p class="book-hint" data-i18n="book.hint">Select a portrait to read its entry.</p>
+          </section>
+          <div class="book-spine" aria-hidden="true"></div>
+          <section class="book-page book-page-right" id="book-detail" aria-live="polite" aria-label="Enemy entry" data-i18n-aria="book.rightAria">
+            <div class="book-illustration-frame">
+              <canvas id="book-illustration" width="900" height="420" aria-hidden="true"></canvas>
+            </div>
+            <div class="book-entry-head">
+              <span class="book-entry-tag" data-i18n="book.entryTag">Invader Entry</span>
+              <h3 id="book-enemy-name">Peasant</h3>
+            </div>
+            <p class="book-desc" id="book-enemy-desc"></p>
+            <div class="book-ability">
+              <span class="book-ability-icon" aria-hidden="true">
+                <svg viewBox="0 0 32 32"><path d="M16 3 27 7v8c0 7-4.5 11.7-11 14C9.5 26.7 5 22 5 15V7z" fill="#8a5526" stroke="#3a1f0c" stroke-width="2"/><path d="M16 9.2l2 4.1 4.5.6-3.3 3.2.8 4.5-4-2.1-4 2.1.8-4.5-3.3-3.2 4.5-.6z" fill="#ffe19a"/></svg>
+              </span>
+              <div>
+                <h4 data-i18n="book.abilityLabel">Special Ability</h4>
+                <p id="book-enemy-ability"></p>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </div>
