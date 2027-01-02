@@ -163,6 +163,15 @@
     el.langBtns = Array.from(document.querySelectorAll('.lang-toggle'));
     el.skillsBtn = $('skills-btn');
     el.introSkillsBtn = $('intro-skills-btn');
+    el.introBookBtn = $('intro-book-btn');
+    el.bookOverlay = $('book-overlay');
+    el.bookClose = $('book-close');
+    el.bookGrid = $('book-grid');
+    el.bookDetail = $('book-detail');
+    el.bookIllustration = $('book-illustration');
+    el.bookEnemyName = $('book-enemy-name');
+    el.bookEnemyDesc = $('book-enemy-desc');
+    el.bookEnemyAbility = $('book-enemy-ability');
     el.pauseSkillsBtn = $('pause-skills-btn');
     el.resultSkillsBtn = $('result-skills-btn');
     el.resultLegacy = $('result-legacy');
@@ -402,6 +411,10 @@
       poisonResist: Math.min(0.85, def.poisonResist + (elite ? 0.15 : 0)),
       dist: 0, dir: 1, x: p.x, y: p.y, angle: p.angle, age: 0, walk: Math.random() * 6,
       slowT: 0, slowAmt: 0, poisonT: 0, poisonDps: 0, hitFlash: 0, freezeT: 0,
+      fireImmune: !!def.fireImmune, poisonImmune: !!def.poisonImmune,
+      stealth: !!def.stealth, stealthT: 0,
+      stealthWait: def.stealth ? 2.2 + Math.random() * 1.8 : 0,
+      regenPct: def.regenPct || 0, regenFxT: 0.3, blockFxT: 0,
       carrying: null, waiting: false, dead: false, escaped: false,
       lane: isBoss ? 0 : rand(-0.34, 0.34)
     };
@@ -436,6 +449,7 @@
       if (e.dead || e.escaped) continue;
       const path = enemyPath(e);
       e.age += dt;
+      if (e.blockFxT > 0) e.blockFxT = Math.max(0, e.blockFxT - dt);
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 4.5);
       if (e.slowT > 0) {
         e.slowT -= dt;
@@ -449,6 +463,20 @@
       if (e.freezeT > 0) {
         e.freezeT = Math.max(0, e.freezeT - dt);
         continue;
+      }
+
+      /* Thief stealth: every few seconds slip out of sight for exactly 2 seconds. */
+      if (e.stealth) {
+        if (e.stealthT > 0) {
+          e.stealthT = Math.max(0, e.stealthT - dt);
+        } else {
+          e.stealthWait -= dt;
+          if (e.stealthWait <= 0) {
+            e.stealthT = 2.0;
+            e.stealthWait = 4.6 + Math.random() * 1.4;
+            fxSmoke(e.x, e.y, '#8d86ff', 0.17, 3, 0.55, 0.4);
+          }
+        }
       }
 
       let sp = e.baseSpeed * e.speedJitter * (e.carrying ? (L.CARRY_SPEED || 0.8) : 1);
@@ -491,6 +519,17 @@
         e.x = p.x; e.y = p.y; e.dir = e.carrying ? -1 : 1;
         const want = p.angle + (e.carrying ? Math.PI : 0);
         e.angle = angleLerp(e.angle, want, 1 - Math.exp(-16 * dt));
+      }
+
+      /* Priest regeneration: heals itself continuously while walking the path. */
+      if (moving && e.regenPct > 0 && e.hp < e.maxHp) {
+        e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.regenPct * dt);
+        e.regenFxT -= dt;
+        if (e.regenFxT <= 0) {
+          e.regenFxT = 0.42;
+          fxStars(e.x, e.y - 0.12, '#8ef0a8', 2, 0.55, 0.4);
+          addFloat(e.x + rand(-0.06, 0.06), e.y - 0.36, '+', '#9dffb0', 0.22, 0.5);
+        }
       }
     }
   }
@@ -575,8 +614,17 @@
     }
   }
 
+  function enemyBlockedFeedback(e, key, color) {
+    if (e.blockFxT > 0) return;
+    e.blockFxT = 0.55;
+    addFloat(e.x, e.y - 0.36, tr(key), color, 0.2, 0.68);
+  }
+
   function damageEnemy(e, amount, kind) {
     if (e.dead) return;
+    if (e.stealthT > 0) { enemyBlockedFeedback(e, 'enemy.evaded', '#c3b8ff'); return; }
+    if (kind === 'fire' && e.fireImmune) { enemyBlockedFeedback(e, 'enemy.fireImmune', '#ffb347'); return; }
+    if (kind === 'poison' && e.poisonImmune) { enemyBlockedFeedback(e, 'enemy.poisonImmune', '#a8ff6c'); return; }
     e.hp -= amount;
     if (kind === 'fire') e.hitFlash = Math.max(e.hitFlash, 0.16);
     else if (kind !== 'poison') e.hitFlash = Math.max(e.hitFlash, 0.05);
@@ -597,7 +645,7 @@
     if (Sfx.coin) Sfx.coin(reward);
     const boss = !!e.boss;
     addFloat(e.x, e.y - (boss ? 0.85 : 0.42), '+' + reward, '#ffd36c', boss ? 0.58 : e.elite ? 0.42 : 0.33, boss ? 1.3 : 0.85);
-    const typeColors = { warrior: '#e8c27a', archer: '#9fe3a8', mage: '#c5a4ff', crusader: '#bcd7ff', templar: '#ffb07a', blackguard: '#b28cff', boss: '#ffb347' };
+    const typeColors = { peasant: '#d7b57a', thief: '#8e9cff', warrior: '#e8c27a', archer: '#9fe3a8', hunter: '#f0a35a', mage: '#c5a4ff', priest: '#f6e6b0', crusader: '#bcd7ff', templar: '#ffb07a', blackguard: '#b28cff', boss: '#ffb347' };
     const color = typeColors[e.type] || '#e8c27a';
     fxSmoke(e.x, e.y - 0.05, color, boss ? 0.5 : e.elite ? 0.32 : 0.22, boss ? 14 : e.elite ? 7 : 4, boss ? 1.4 : 0.8, boss ? 0.85 : 0.5);
     fxStars(e.x, e.y - 0.1, boss ? '#ffd36c' : e.elite ? '#ffd36c' : color, boss ? 18 : e.elite ? 9 : 4, boss ? 2.2 : 1.3, boss ? 0.8 : 0.55);
@@ -737,6 +785,9 @@
     const reach = range + 0.18;
     for (const e of state.enemies) {
       if (e.dead || e.escaped) continue;
+      if (e.stealthT > 0) continue;
+      if (t.type === 'fire' && e.fireImmune) continue;
+      if (t.type === 'poison' && e.poisonImmune) continue;
       const dx = e.x - t.x, dy = e.y - t.y;
       if (dx * dx + dy * dy > reach * reach) continue;
       let score;
@@ -812,7 +863,7 @@
   /* Projectiles                                                         */
   /* ------------------------------------------------------------------ */
   function applySlow(e, slow, dur) {
-    if (e.dead) return;
+    if (e.dead || e.stealthT > 0) return;
     const eff = slow * (1 - e.slowResist);
     if (eff <= 0) return;
     if (e.slowT <= 0 || eff >= e.slowAmt) e.slowAmt = eff;
@@ -820,7 +871,8 @@
   }
 
   function applyPoison(e, dps, dur) {
-    if (e.dead) return;
+    if (e.dead || e.stealthT > 0) return;
+    if (e.poisonImmune) { enemyBlockedFeedback(e, 'enemy.poisonImmune', '#a8ff6c'); return; }
     const eff = dps * (1 - e.poisonResist);
     if (e.poisonT <= 0) e.poisonDps = eff;
     else e.poisonDps = Math.max(e.poisonDps, eff);
@@ -1547,7 +1599,8 @@
       Units.drawEnemy(c, {
         type: e.type, x: e.x, y: e.y, angle: e.angle, radius: e.radius, elite: e.elite, boss: e.boss, age: e.age,
         walk: e.walk, time, waiting: e.waiting, slow: e.slowT > 0, poison: e.poisonT > 0, frozen: e.freezeT > 0,
-        hitFlash: e.hitFlash, carryPalette: e.carrying ? e.carrying.pal : null
+        hitFlash: e.hitFlash, carryPalette: e.carrying ? e.carrying.pal : null,
+        stealth: e.stealthT > 0, healing: e.regenPct > 0 && e.hp < e.maxHp - 0.5
       });
       if (e.hp < e.maxHp - 0.5 || e.carrying || e.elite || e.boss || e.waiting) {
         const S = (e.radius / 0.26) * (e.elite ? 1.13 : 1) * Math.min(1, 0.45 + e.age * 3.2);
@@ -2195,6 +2248,97 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Enemy Book                                                          */
+  /* ------------------------------------------------------------------ */
+  const BOOK_ENEMIES = ['peasant', 'thief', 'hunter', 'mage', 'priest'];
+  const bookUi = { open: false, selected: 'peasant', built: false };
+
+  function bookEnemyName(type) {
+    return I18n ? I18n.enemyName(type) : L.ENEMY_TYPES[type].name;
+  }
+
+  function buildBookGrid() {
+    if (!el.bookGrid) return;
+    if (!bookUi.built) {
+      let html = '';
+      for (const type of BOOK_ENEMIES) {
+        html += '<button class="book-portrait" type="button" role="tab" data-enemy="' + type + '" aria-selected="false">' +
+          '<span class="book-portrait-frame"><canvas width="260" height="270" aria-hidden="true"></canvas></span>' +
+          '<span class="book-portrait-name"></span>' +
+          '</button>';
+      }
+      el.bookGrid.innerHTML = html;
+      bookUi.built = true;
+    }
+    const buttons = el.bookGrid.querySelectorAll('.book-portrait');
+    for (const btn of buttons) {
+      const type = btn.dataset.enemy;
+      const name = bookEnemyName(type);
+      const label = btn.querySelector('.book-portrait-name');
+      if (label) label.textContent = name;
+      btn.setAttribute('aria-label', tr('book.portraitAria', { name: name }));
+      const selected = type === bookUi.selected;
+      btn.classList.toggle('selected', selected);
+      btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+      btn.tabIndex = selected ? 0 : -1;
+      const cv = btn.querySelector('canvas');
+      if (cv && !btn.dataset.drawn && Units && Units.drawEnemyPortrait) {
+        Units.drawEnemyPortrait(cv, type);
+        btn.dataset.drawn = '1';
+      }
+    }
+  }
+
+  function renderBookDetail() {
+    const type = bookUi.selected;
+    const def = L.ENEMY_TYPES[type];
+    if (!def) return;
+    if (el.bookEnemyName) el.bookEnemyName.textContent = bookEnemyName(type);
+    if (el.bookEnemyDesc) el.bookEnemyDesc.textContent = tr('book.desc.' + type);
+    if (el.bookEnemyAbility) el.bookEnemyAbility.textContent = tr('book.ability.' + type);
+    if (el.bookDetail) el.bookDetail.dataset.enemy = type;
+    if (el.bookIllustration && Units && Units.drawEnemyPortrait) {
+      Units.drawEnemyPortrait(el.bookIllustration, type, { large: true });
+    }
+  }
+
+  function renderBook() {
+    buildBookGrid();
+    renderBookDetail();
+  }
+
+  function selectBookEnemy(type) {
+    if (!L.ENEMY_TYPES[type] || BOOK_ENEMIES.indexOf(type) < 0) return;
+    if (bookUi.selected === type) {
+      renderBook();
+      return;
+    }
+    bookUi.selected = type;
+    Sfx.unlock();
+    Sfx.select();
+    renderBook();
+  }
+
+  function openBook() {
+    if (!el.bookOverlay || bookUi.open) return;
+    Sfx.unlock();
+    Sfx.click();
+    bookUi.open = true;
+    el.bookOverlay.hidden = false;
+    renderBook();
+    const active = el.bookGrid && el.bookGrid.querySelector('.book-portrait.selected');
+    if (active && active.focus) active.focus({ preventScroll: true });
+  }
+
+  function closeBook() {
+    if (!bookUi.open) return;
+    bookUi.open = false;
+    el.bookOverlay.hidden = true;
+    Sfx.click();
+    if (el.introBookBtn && el.introBookBtn.focus) el.introBookBtn.focus({ preventScroll: true });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Level map & campaign progression                                    */
   /* ------------------------------------------------------------------ */
   const mapUi = { open: false, fromPaused: false };
@@ -2297,6 +2441,7 @@
       el.pauseBtn.title = state.paused ? tr('pause.resumeTitle') : tr('hud.pauseTitle');
     }
     renderSkills();
+    if (bookUi.open) renderBook();
     if (mapUi.open) renderMap();
     if (state.booted) {
       syncHud(true);
@@ -2378,6 +2523,38 @@
     if (el.spellFrost) el.spellFrost.addEventListener('click', () => { Sfx.unlock(); triggerSpell('frost'); });
     if (el.skillsBtn) el.skillsBtn.addEventListener('click', openSkills);
     if (el.introSkillsBtn) el.introSkillsBtn.addEventListener('click', openSkills);
+    if (el.introBookBtn) el.introBookBtn.addEventListener('click', openBook);
+    if (el.bookClose) el.bookClose.addEventListener('click', closeBook);
+    if (el.bookOverlay) {
+      el.bookOverlay.addEventListener('click', (ev) => {
+        if (ev.target === el.bookOverlay) closeBook();
+      });
+    }
+    if (el.bookGrid) {
+      el.bookGrid.addEventListener('click', (ev) => {
+        const btn = ev.target.closest ? ev.target.closest('.book-portrait') : null;
+        if (!btn) return;
+        selectBookEnemy(btn.dataset.enemy);
+      });
+      el.bookGrid.addEventListener('keydown', (ev) => {
+        const navKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+        if (navKeys.indexOf(ev.key) < 0) return;
+        ev.preventDefault();
+        const idx = BOOK_ENEMIES.indexOf(bookUi.selected);
+        const rtl = document.documentElement.dir === 'rtl';
+        let next = idx;
+        if (ev.key === 'Home') next = 0;
+        else if (ev.key === 'End') next = BOOK_ENEMIES.length - 1;
+        else if (ev.key === 'ArrowLeft') next = idx + (rtl ? 1 : -1);
+        else if (ev.key === 'ArrowRight') next = idx + (rtl ? -1 : 1);
+        else if (ev.key === 'ArrowUp') next = idx - 2;
+        else if (ev.key === 'ArrowDown') next = idx + 2;
+        next = ((next % BOOK_ENEMIES.length) + BOOK_ENEMIES.length) % BOOK_ENEMIES.length;
+        selectBookEnemy(BOOK_ENEMIES[next]);
+        const tab = el.bookGrid.querySelector('.book-portrait.selected');
+        if (tab && tab.focus) tab.focus({ preventScroll: true });
+      });
+    }
     if (el.pauseSkillsBtn) el.pauseSkillsBtn.addEventListener('click', openSkills);
     if (el.resultSkillsBtn) el.resultSkillsBtn.addEventListener('click', openSkills);
     if (el.skillsClose) el.skillsClose.addEventListener('click', closeSkills);
@@ -2434,6 +2611,22 @@
     window.addEventListener('keydown', (ev) => {
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const key = ev.key;
+      if (bookUi.open) {
+        if (key === 'Escape') { ev.preventDefault(); closeBook(); return; }
+        if (key === 'Tab' && el.bookOverlay) {
+          const focusables = Array.from(el.bookOverlay.querySelectorAll('button:not([disabled])'))
+            .filter((btn) => btn.tabIndex >= 0 && btn.offsetParent !== null);
+          if (focusables.length) {
+            ev.preventDefault();
+            const i = focusables.indexOf(document.activeElement);
+            const next = ev.shiftKey
+              ? (i <= 0 ? focusables.length - 1 : i - 1)
+              : (i < 0 || i >= focusables.length - 1 ? 0 : i + 1);
+            focusables[next].focus({ preventScroll: true });
+          }
+        }
+        return;
+      }
       if (mapUi.open) {
         if (key === 'Escape' || key === 'l' || key === 'L') { ev.preventDefault(); closeMap(false); }
         return;
@@ -2556,7 +2749,10 @@
     openMap, closeMap, renderMap, mapUi, progress: Progress,
     setPaused, showResult, startWaveDebug: startWave,
     openSkills, closeSkills, renderSkills, upgradeSkill, skillsUi, towerStats,
+    openBook, closeBook, selectBookEnemy, renderBook, bookUi,
+    BOOK_ENEMIES,
     triggerSpell, castMeteor, castFrostNova, SPELL_DEFS,
+    spawnEnemy, damageEnemy, applyPoison, applySlow, findTarget,
     simulateTick(dt) { simulate(dt || 1 / 60, state.phase === 'playing' && !state.paused); },
     syncHud() { syncHud(true); }
   };

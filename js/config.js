@@ -53,9 +53,13 @@
   };
 
   const ENEMY_TYPES = {
-    warrior: { key: 'warrior', name: 'Warrior', hp: 86,  speed: 1.08, reward: 8, radius: 0.27, slowResist: 0,    poisonResist: 0 },
-    archer:  { key: 'archer',  name: 'Archer',  hp: 58,  speed: 1.50, reward: 9, radius: 0.24, slowResist: 0.08, poisonResist: 0 },
-    mage:    { key: 'mage',    name: 'Mage',    hp: 104, speed: 1.02, reward: 13, radius: 0.26, slowResist: 0.50, poisonResist: 0.25 },
+    peasant: { key: 'peasant', name: 'Peasant', hp: 40,  speed: 1.12, reward: 5,  radius: 0.23, slowResist: 0,    poisonResist: 0 },
+    thief:   { key: 'thief',   name: 'Thief',   hp: 58,  speed: 1.96, reward: 10, radius: 0.23, slowResist: 0.05, poisonResist: 0.05, stealth: true },
+    warrior: { key: 'warrior', name: 'Warrior', hp: 86,  speed: 1.08, reward: 8,  radius: 0.27, slowResist: 0,    poisonResist: 0 },
+    archer:  { key: 'archer',  name: 'Archer',  hp: 58,  speed: 1.50, reward: 9,  radius: 0.24, slowResist: 0.08, poisonResist: 0 },
+    hunter:  { key: 'hunter',  name: 'Hunter',  hp: 82,  speed: 1.48, reward: 13, radius: 0.25, slowResist: 0.08, poisonResist: 0, poisonImmune: true },
+    mage:    { key: 'mage',    name: 'Mage',    hp: 104, speed: 1.02, reward: 13, radius: 0.26, slowResist: 0.50, poisonResist: 0.25, fireImmune: true },
+    priest:  { key: 'priest',  name: 'Priest',  hp: 96,  speed: 0.96, reward: 15, radius: 0.26, slowResist: 0.15, poisonResist: 0.10, regenPct: 0.025 },
     crusader:   { key: 'crusader',   name: 'Crusader Knight',   hp: 168, speed: 0.88, reward: 17, radius: 0.29, slowResist: 0.34, poisonResist: 0.18 },
     templar:    { key: 'templar',    name: 'Templar Knight',    hp: 132, speed: 1.28, reward: 16, radius: 0.27, slowResist: 0.22, poisonResist: 0.10 },
     blackguard: { key: 'blackguard', name: 'Blackguard Knight', hp: 270, speed: 0.78, reward: 26, radius: 0.32, slowResist: 0.48, poisonResist: 0.30 },
@@ -64,92 +68,128 @@
 
   const WAVES = [
     { name: 'First Scouts', groups: [
-      { type: 'warrior', count: 5, gap: 1.05, delay: 0.6 }
+      { type: 'peasant', count: 6, gap: 0.66, delay: 0.4 },
+      { type: 'warrior', count: 3, gap: 1.05, delay: 5.0 }
     ]},
     { name: 'Raiding Party', groups: [
-      { type: 'warrior', count: 6, gap: 0.90, delay: 0.5 },
-      { type: 'archer',  count: 4, gap: 0.65, delay: 5.6 }
+      { type: 'peasant', count: 4, gap: 0.62, delay: 0.4 },
+      { type: 'warrior', count: 3, gap: 0.90, delay: 3.2 },
+      { type: 'thief',   count: 3, gap: 0.72, delay: 6.2 },
+      { type: 'archer',  count: 3, gap: 0.65, delay: 8.8 }
     ]},
     { name: 'Hedge Wizards', groups: [
-      { type: 'archer',  count: 5, gap: 0.62, delay: 0.5 },
-      { type: 'warrior', count: 6, gap: 0.85, delay: 4.2 },
-      { type: 'mage',    count: 2, gap: 1.4,  delay: 9.2 }
+      { type: 'archer',  count: 3, gap: 0.62, delay: 0.4 },
+      { type: 'hunter',  count: 4, gap: 0.66, delay: 2.6 },
+      { type: 'mage',    count: 2, gap: 1.4,  delay: 5.8 },
+      { type: 'warrior', count: 4, gap: 0.85, delay: 8.6 }
     ]},
     { name: 'Shield Wall', groups: [
-      { type: 'warrior', count: 5, gap: 0.80, delay: 0.5 },
-      { type: 'mage',    count: 4, gap: 1.10, delay: 4.0 },
-      { type: 'archer',  count: 6, gap: 0.55, delay: 8.4 }
+      { type: 'warrior', count: 4, gap: 0.80, delay: 0.4 },
+      { type: 'mage',    count: 3, gap: 1.10, delay: 3.8 },
+      { type: 'archer',  count: 4, gap: 0.55, delay: 7.6 },
+      { type: 'hunter',  count: 3, gap: 0.65, delay: 10.0 },
+      { type: 'priest',  count: 1, gap: 1.6,  delay: 12.8 }
     ]},
     { name: 'The Vanguard', groups: [
-      { type: 'archer',  count: 8, gap: 0.50, delay: 0.5 },
-      { type: 'warrior', count: 7, gap: 0.80, delay: 4.2 },
-      { type: 'mage',    count: 3, gap: 1.10, delay: 9.2 },
-      { type: 'warrior', count: 1, gap: 1, delay: 15.0, elite: true }
+      { type: 'archer',  count: 4, gap: 0.50, delay: 0.4 },
+      { type: 'thief',   count: 3, gap: 0.58, delay: 3.6 },
+      { type: 'hunter',  count: 4, gap: 0.58, delay: 6.4 },
+      { type: 'warrior', count: 5, gap: 0.80, delay: 9.8 },
+      { type: 'mage',    count: 2, gap: 1.10, delay: 13.0 },
+      { type: 'warrior', count: 1, gap: 1, delay: 17.0, elite: true }
     ]},
     { name: 'Arcane Advance', groups: [
-      { type: 'mage',    count: 5, gap: 0.90, delay: 0.5 },
-      { type: 'warrior', count: 8, gap: 0.75, delay: 3.8 },
-      { type: 'archer',  count: 7, gap: 0.50, delay: 8.8 }
+      { type: 'mage',    count: 4, gap: 0.90, delay: 0.4 },
+      { type: 'peasant', count: 4, gap: 0.48, delay: 2.8 },
+      { type: 'priest',  count: 2, gap: 1.30, delay: 6.6 },
+      { type: 'warrior', count: 6, gap: 0.75, delay: 9.4 },
+      { type: 'archer',  count: 4, gap: 0.50, delay: 12.8 },
+      { type: 'thief',   count: 2, gap: 0.62, delay: 15.6 }
     ]},
     { name: 'Storm of Arrows', groups: [
-      { type: 'warrior', count: 7, gap: 0.70, delay: 0.5 },
-      { type: 'archer',  count: 8, gap: 0.45, delay: 4.2 },
-      { type: 'mage',    count: 5, gap: 0.90, delay: 8.2 },
-      { type: 'archer',  count: 1, gap: 1, delay: 14.0, elite: true }
+      { type: 'warrior', count: 5, gap: 0.70, delay: 0.4 },
+      { type: 'hunter',  count: 3, gap: 0.46, delay: 3.4 },
+      { type: 'archer',  count: 4, gap: 0.45, delay: 7.2 },
+      { type: 'mage',    count: 2, gap: 0.90, delay: 10.4 },
+      { type: 'priest',  count: 1, gap: 1.40, delay: 14.0 },
+      { type: 'thief',   count: 2, gap: 0.58, delay: 16.4 },
+      { type: 'archer',  count: 1, gap: 1, delay: 19.0, elite: true }
     ]},
     { name: 'Royal Legion', groups: [
-      { type: 'mage',    count: 6, gap: 0.80, delay: 0.5 },
-      { type: 'warrior', count: 9, gap: 0.65, delay: 3.2 },
-      { type: 'archer',  count: 9, gap: 0.45, delay: 7.8 },
-      { type: 'warrior', count: 1, gap: 1, delay: 13.0, elite: true },
-      { type: 'mage',    count: 1, gap: 1, delay: 19.0, elite: true }
+      { type: 'mage',    count: 4, gap: 0.80, delay: 0.4 },
+      { type: 'warrior', count: 5, gap: 0.65, delay: 3.0 },
+      { type: 'archer',  count: 5, gap: 0.45, delay: 7.4 },
+      { type: 'hunter',  count: 3, gap: 0.50, delay: 10.4 },
+      { type: 'priest',  count: 2, gap: 1.30, delay: 13.8 },
+      { type: 'warrior', count: 1, gap: 1, delay: 17.2, elite: true },
+      { type: 'mage',    count: 1, gap: 1, delay: 19.6, elite: true }
     ]},
     { name: 'Siege of Scales', groups: [
-      { type: 'archer',  count: 10, gap: 0.40, delay: 0.5 },
-      { type: 'mage',    count: 7, gap: 0.75, delay: 4.2 },
-      { type: 'warrior', count: 10, gap: 0.65, delay: 8.2 },
-      { type: 'archer',  count: 2, gap: 1.0, delay: 16.0, elite: true }
+      { type: 'archer',  count: 5, gap: 0.40, delay: 0.4 },
+      { type: 'hunter',  count: 5, gap: 0.44, delay: 3.8 },
+      { type: 'mage',    count: 3, gap: 0.75, delay: 7.4 },
+      { type: 'warrior', count: 5, gap: 0.65, delay: 10.8 },
+      { type: 'thief',   count: 3, gap: 0.48, delay: 14.2 },
+      { type: 'priest',  count: 2, gap: 1.25, delay: 17.0 },
+      { type: 'archer',  count: 2, gap: 1.0, delay: 19.6, elite: true }
     ]},
     { name: 'The Last Crusade', groups: [
-      { type: 'warrior', count: 8, gap: 0.65, delay: 0.5 },
-      { type: 'mage',    count: 7, gap: 0.70, delay: 3.8 },
-      { type: 'archer',  count: 10, gap: 0.40, delay: 7.8 },
-      { type: 'warrior', count: 2, gap: 2.4, delay: 11.5, elite: true },
-      { type: 'mage',    count: 1, gap: 1, delay: 17.0, elite: true },
-      { type: 'archer',  count: 2, gap: 1.2, delay: 20.5, elite: true }
+      { type: 'warrior', count: 5, gap: 0.65, delay: 0.4 },
+      { type: 'mage',    count: 3, gap: 0.70, delay: 3.4 },
+      { type: 'hunter',  count: 4, gap: 0.44, delay: 7.0 },
+      { type: 'archer',  count: 3, gap: 0.42, delay: 10.4 },
+      { type: 'priest',  count: 2, gap: 1.20, delay: 13.4 },
+      { type: 'thief',   count: 3, gap: 0.50, delay: 16.4 },
+      { type: 'warrior', count: 2, gap: 2.4, delay: 19.0, elite: true },
+      { type: 'mage',    count: 1, gap: 1, delay: 21.5, elite: true },
+      { type: 'archer',  count: 2, gap: 1.2, delay: 23.0, elite: true }
     ]},
     { name: 'Silver Banner', groups: [
-      { type: 'crusader', count: 5, gap: 0.95, delay: 0.5 },
-      { type: 'templar',  count: 6, gap: 0.62, delay: 5.0 },
-      { type: 'archer',   count: 6, gap: 0.45, delay: 9.4 },
-      { type: 'mage',     count: 3, gap: 0.90, delay: 12.6 }
+      { type: 'crusader', count: 4, gap: 0.95, delay: 0.4 },
+      { type: 'templar',  count: 4, gap: 0.62, delay: 4.4 },
+      { type: 'priest',   count: 2, gap: 1.30, delay: 8.2 },
+      { type: 'archer',   count: 3, gap: 0.45, delay: 11.2 },
+      { type: 'mage',     count: 2, gap: 0.90, delay: 13.4 },
+      { type: 'hunter',   count: 3, gap: 0.52, delay: 15.6 }
     ]},
     { name: 'Crimson Lance', groups: [
-      { type: 'templar',  count: 8, gap: 0.55, delay: 0.5 },
-      { type: 'crusader', count: 5, gap: 0.85, delay: 5.2 },
-      { type: 'mage',     count: 4, gap: 0.80, delay: 10.2 },
-      { type: 'templar',  count: 1, gap: 1, delay: 15.0, elite: true }
+      { type: 'templar',  count: 5, gap: 0.55, delay: 0.4 },
+      { type: 'crusader', count: 3, gap: 0.85, delay: 4.6 },
+      { type: 'thief',    count: 3, gap: 0.48, delay: 8.4 },
+      { type: 'mage',     count: 2, gap: 0.80, delay: 11.0 },
+      { type: 'hunter',   count: 4, gap: 0.50, delay: 13.8 },
+      { type: 'priest',   count: 2, gap: 1.25, delay: 16.6 },
+      { type: 'templar',  count: 1, gap: 1, delay: 19.6, elite: true }
     ]},
     { name: 'Obsidian March', groups: [
-      { type: 'blackguard', count: 3, gap: 1.35, delay: 0.5 },
-      { type: 'crusader',   count: 5, gap: 0.80, delay: 5.6 },
-      { type: 'archer',     count: 7, gap: 0.42, delay: 9.8 },
-      { type: 'templar',    count: 4, gap: 0.58, delay: 13.4 }
+      { type: 'blackguard', count: 2, gap: 1.35, delay: 0.4 },
+      { type: 'crusader',   count: 3, gap: 0.80, delay: 4.8 },
+      { type: 'archer',     count: 4, gap: 0.42, delay: 8.6 },
+      { type: 'templar',    count: 3, gap: 0.58, delay: 11.2 },
+      { type: 'hunter',     count: 3, gap: 0.46, delay: 13.6 },
+      { type: 'priest',     count: 2, gap: 1.25, delay: 16.4 },
+      { type: 'mage',       count: 2, gap: 0.85, delay: 19.0 }
     ]},
     { name: 'Knights of Ruin', groups: [
-      { type: 'templar',    count: 4, gap: 0.58, delay: 0.5 },
-      { type: 'crusader',   count: 4, gap: 0.82, delay: 4.2 },
-      { type: 'blackguard', count: 3, gap: 1.25, delay: 9.1 },
-      { type: 'mage',       count: 3, gap: 0.82, delay: 13.2 },
-      { type: 'crusader',   count: 1, gap: 1, delay: 16.8, elite: true },
-      { type: 'templar',    count: 1, gap: 1, delay: 19.4, elite: true }
+      { type: 'templar',    count: 2, gap: 0.58, delay: 0.4 },
+      { type: 'crusader',   count: 2, gap: 0.82, delay: 3.8 },
+      { type: 'blackguard', count: 2, gap: 1.25, delay: 7.4 },
+      { type: 'mage',       count: 2, gap: 0.82, delay: 11.0 },
+      { type: 'hunter',     count: 3, gap: 0.46, delay: 13.8 },
+      { type: 'priest',     count: 2, gap: 1.20, delay: 16.6 },
+      { type: 'thief',      count: 3, gap: 0.48, delay: 19.4 },
+      { type: 'crusader',   count: 1, gap: 1, delay: 22.0, elite: true },
+      { type: 'templar',    count: 1, gap: 1, delay: 24.0, elite: true }
     ]},
     { name: 'The Giant King', groups: [
-      { type: 'templar',    count: 5, gap: 0.55, delay: 0.5 },
-      { type: 'crusader',   count: 4, gap: 0.80, delay: 4.4 },
-      { type: 'mage',       count: 4, gap: 0.78, delay: 8.8 },
-      { type: 'blackguard', count: 2, gap: 1.20, delay: 12.4 },
-      { type: 'boss',       count: 1, gap: 1, delay: 17.0, boss: true }
+      { type: 'templar',    count: 2, gap: 0.55, delay: 0.4 },
+      { type: 'crusader',   count: 2, gap: 0.80, delay: 4.0 },
+      { type: 'mage',       count: 2, gap: 0.78, delay: 7.8 },
+      { type: 'hunter',     count: 3, gap: 0.46, delay: 11.0 },
+      { type: 'priest',     count: 2, gap: 1.20, delay: 14.0 },
+      { type: 'blackguard', count: 2, gap: 1.20, delay: 17.4 },
+      { type: 'thief',      count: 2, gap: 0.50, delay: 19.8 },
+      { type: 'boss',       count: 1, gap: 1, delay: 21.0, boss: true }
     ]}
   ];
 
